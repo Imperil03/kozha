@@ -96,12 +96,14 @@
     }
     const cards = engines.map(engine => {
       const stats = view.stats[engine];
+      const bestOfChecks = engine==='google' && report.googleRecheck?.bestOfChecks===true;
+      const measuredLabel = stats.measured===rows.length ? queryCount(rows.length) : `${number(stats.measured)} из ${number(rows.length)} с замером`;
       const newQueries = stats.newQueries;
       const highlights = [newQueries?.top10 ? `<span>Новые в топ-10 <strong>${number(newQueries.top10)} из ${number(newQueries.total)}</strong></span>` : '',
         stats.improved ? `<span>Улучшили позиции <strong>${queryCount(stats.improved)}</strong></span>` : ''].filter(Boolean);
       return `<section class="engine-kpi-card surface engine-${engine}" aria-labelledby="november-${engine}">
         <div class="compact-kpi-heading"><h3 id="november-${engine}" class="searcher-name">${engine==='yandex'?'Яндекс':'Google'}</h3>
-        <p>${stats.measured===rows.length?queryCount(rows.length):`${number(stats.measured)} из ${number(rows.length)} с замером`}</p></div>
+        ${bestOfChecks ? '<p title="Лучшая позиция из доступных замеров XMLStock и ручных проверок">Лучшие из замеров</p>' : `<p>${measuredLabel}</p>`}</div>
         <div class="engine-kpi-metrics">${[10,3].map(top=>metricHTML(stats,top)).join('')}</div>
         ${highlights.length?`<p class="ranking-highlight">${highlights.join('')}</p>`:''}</section>`;
     });
