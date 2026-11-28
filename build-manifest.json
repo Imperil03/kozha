@@ -1,6 +1,6 @@
 {
   "files": {
-    "index.html": "13d79158450bd185cca16bb1ec981a5b3516ce8d7881ce82df89db49db1c729e",
+    "index.html": "78ed875d11c4df6899672aa1397054b22493b4cd37500d19c6dd1bfc1866c9dd",
     "styles.css": "631f88daee0bd2bc54047003d8930cb554ab8551ec251c1a02b93bb1f3107122",
     "results.css": "1108e1eb5b5174f26040baaf949fdcb566848b6c37b3c762176e520786d27d50",
     "archive.css": "88a2c17516caaf82a97c4c58b1ad151315e3211d65e88fb2fc1f27d12a39dc1e",
@@ -24,7 +24,7 @@
     "evidence/kozha-seo-audit-2026-10-16.xlsx": "3374109c1d2098084589d4501f86e14ae457b2f87f10662001f039854051406d",
     "evidence/kozha-mobile-performance-2026-10-16.xlsx": "e2093fd59c6db474607e3f1865af2da615412cbf114f1ce70d0032f0041b091a",
     "evidence/kozha-seo-page-priorities-2026-10-17.xlsx": "374ad6d0453d8f8772ff143b459a78e26c3a2d249184c6243e75536246745da2",
-    "report-data.js": "d4f56b0ba135478f5dbed5bae2e27ebc35df300b31677e455a96632ed48ce252",
+    "report-data.js": "f36440abf6bf8990191b0928c4f24c937181b2e9b8d1b962c1a182c2c362b8a5",
     ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }
 }
