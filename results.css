@@ -340,6 +340,9 @@
 .kpi-delta.positive { background: var(--positive-soft); }
 .kpi-delta.negative { background: var(--negative-soft); }
 .november-kpis .kpi-count { font-size: 12px; margin: 5px 0 0; }
+.november-kpis .ranking-highlight { display: flex; flex-wrap: wrap; gap: 2px 17px; margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.november-kpis .ranking-highlight span { display: inline-flex; flex-wrap: wrap; gap: 0 5px; }
+.november-kpis .ranking-highlight strong { color: var(--positive); font-weight: 700; }
 .queries-card.november-queries .table-filters.november-table-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .queries-card.november-queries .table-filters.november-table-filters.has-cohorts { grid-template-columns: 1.1fr 1fr 1fr; }
 .queries-card.november-queries .filter-field { min-width: 0; }

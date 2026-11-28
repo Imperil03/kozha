@@ -96,10 +96,14 @@
     }
     const cards = engines.map(engine => {
       const stats = view.stats[engine];
+      const newQueries = stats.newQueries;
+      const highlights = [newQueries?.top10 ? `<span>Новые в топ-10 <strong>${number(newQueries.top10)} из ${number(newQueries.total)}</strong></span>` : '',
+        stats.improved ? `<span>Улучшили позиции <strong>${queryCount(stats.improved)}</strong></span>` : ''].filter(Boolean);
       return `<section class="engine-kpi-card surface engine-${engine}" aria-labelledby="november-${engine}">
         <div class="compact-kpi-heading"><h3 id="november-${engine}" class="searcher-name">${engine==='yandex'?'Яндекс':'Google'}</h3>
         <p>${stats.measured===rows.length?queryCount(rows.length):`${number(stats.measured)} из ${number(rows.length)} с замером`}</p></div>
-        <div class="engine-kpi-metrics">${[10,3].map(top=>metricHTML(stats,top)).join('')}</div></section>`;
+        <div class="engine-kpi-metrics">${[10,3].map(top=>metricHTML(stats,top)).join('')}</div>
+        ${highlights.length?`<p class="ranking-highlight">${highlights.join('')}</p>`:''}</section>`;
     });
     return `<div id="ranking-kpis" class="engine-kpi-grid november-kpis">${cards.join('')}</div>`;
   }
@@ -205,10 +209,10 @@
     const labels = weeks.flatMap((week,index) => {
       const month = Number(week.start.slice(5,7));
       const monthChanged = index===0 || weeks[index-1].start.slice(5,7)!==week.start.slice(5,7);
-      if (!monthChanged || (month-1)%monthStep!==0) return [];
+      if (!monthChanged || (month-1)%monthStep!==0 || (width<500 && month>=10)) return [];
       const label = monthFormat.format(new Date(week.start+'T00:00:00Z')).replace(/\.$/,'');
       return `<text x="${x(index)}" y="${height-5}" text-anchor="${index===0?'start':'middle'}">${label}</text>`;
-    }).join('');
+    }).join('') + (width<500 ? `<text x="${x(last)}" y="${height-5}" text-anchor="end">${monthFormat.format(new Date(forecast.start+'T00:00:00Z')).replace(/\.$/,'')}</text>` : '');
     const projection = `${x(last-1)},${y(weeks[last-1].total)} ${x(last)},${y(forecast.total)}`;
     const hitAreas = weeks.map((point,index) => {
       const boundary = index===0?left:x(index)-dx/2;
@@ -285,20 +289,15 @@
     const filtersClass=archive?'':compact?`november-table-filters${monitoring?' has-cohorts':''}`:'client-table-filters';
     return `<section class="queries-card surface${compact?' november-queries':''}"><div class="section-heading"><h2>Позиции запросов</h2><p id="query-total">Запросов: ${rows.length}</p></div><div class="table-filters ${filtersClass}"><div class="filter-field search"><label for="query-search">Найти запрос</label><input id="query-search" type="search" placeholder="Например, лазерная эпиляция" value="${esc(state.filters.search)}"></div>${monitoring}${dirs}${trends}</div><div class="rank-tools"><div class="mobile-engine" role="group" aria-label="Поисковик в таблице">${engines.map(e=>`<button type="button" data-engine="${e}" aria-pressed="${state.engine===e}">${e==='yandex'?'Яндекс':'Google'}</button>`).join('')}</div>${legend}<button type="button" class="filter-reset" id="reset-filters" hidden>Сбросить фильтры</button></div><div class="table-scroll positions-scroll" id="positions-wrap" data-engine="${state.engine}" role="region" tabindex="0" aria-label="Позиции запросов"><table class="positions-table ${archive?'archive-positions':'client-timeline-positions'}"><caption class="sr-only">Позиции запросов за ${M.monthLabel(state.month).toLowerCase()}</caption><colgroup><col class="query-col">${engines.map(e=>headers[e].map(()=>`<col class="rank-col engine-${e}">`).join('')).join('')}</colgroup><thead><tr><th rowspan="2" scope="col" class="query-heading">Запрос</th>${engines.map(e=>`<th id="engine-${e}" colspan="${headers[e].length}" scope="colgroup" class="engine-${e} engine-title engine-start">${e==='yandex'?'Яндекс':'Google'}</th>`).join('')}</tr><tr>${columns}</tr></thead><tbody id="query-rows"></tbody></table></div><p id="query-empty" class="query-empty" hidden>Запросы не найдены. Измените поиск или сбросьте фильтры.</p><div class="table-footer"><span id="query-count" role="status" aria-live="polite"></span><button class="button-secondary" type="button" id="show-more">Показать ещё 25</button></div></section>`;
   }
-  function rankHTML(value,cell,url){
+  function rankHTML(value,cell,url,manualDate){
     if (view?.compact && value===undefined) return '<span class="rank-value rank-missing" aria-label="Нет замера">—</span>';
     const displayValue=cell?value:(Number.isInteger(value)?value:101),band=M.rankBand(displayValue);
     const content=cell?cellHTML(cell):number(displayValue);
     const html=`<span class="rank-value rank-${band}">${content}</span>`;
     const href=Number.isInteger(value)&&M.safeHref(url);
-    if(href&&/^https?:\/\//i.test(href)){const hostname=new URL(href).hostname;if(hostname==='kozhaclinic.ru'||hostname.endsWith('.kozhaclinic.ru'))return `<a class="rank-result-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="Найденная страница: ${esc(href)}">${html}${icon('external')}<span class="sr-only">Открыть найденную страницу</span></a>`;}
-    return html;
-  }
-  function currentRankHTML(row, engine, value) {
-    const content = rankHTML(value,null,row.urls?.[engine]);
-    return engine==='google' && row.google?.manual
-      ? `<span title="Ручная проверка Google от ${date(row.google.manual)}">${content}</span>`
-      : content;
+    const note = manualDate ? `Ручная проверка Google от ${date(manualDate)}. ` : '';
+    if(href&&/^https?:\/\//i.test(href)){const hostname=new URL(href).hostname;if(hostname==='kozhaclinic.ru'||hostname.endsWith('.kozhaclinic.ru'))return `<a class="rank-result-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${note}Найденная страница: ${esc(href)}">${html}${icon('external')}<span class="sr-only">${note}Открыть найденную страницу</span></a>`;}
+    return manualDate ? `<span title="${note.trim()}">${html}</span>` : html;
   }
   function deltaHTML(c){
     if(['up','down'].includes(c.kind))return `<span class="delta ${c.kind==='up'?'positive':'negative'}"><span aria-hidden="true">${icon(c.kind)}${number(c.amount)}</span><span class="sr-only">${c.kind==='up'?'Рост':'Снижение'} на ${c.amount}</span></span>`;
@@ -321,7 +320,7 @@
       const cells=engines.map(e=>{
         const values=archive?[...r[e],r.changes[e].change]:r[e].history;
         const currentIndex=archive?values.length-2:2;
-        return values.map((v,i)=>`<td headers="${esc(qid)} engine-${e} rank-${e}-${i}" class="engine-${e} ${i===0?'engine-start':''} ${i===currentIndex-1?'period-before':''} ${i===currentIndex?'current':''}">${archive&&i===values.length-1?deltaHTML(v):archive?rankHTML(v.text,v):i===currentIndex?currentRankHTML(r,e,v):rankHTML(v,null,null)}${view?.compact&&i===currentIndex?currentRankDelta(r[e].change):''}</td>`).join('');
+        return values.map((v,i)=>`<td headers="${esc(qid)} engine-${e} rank-${e}-${i}" class="engine-${e} ${i===0?'engine-start':''} ${i===currentIndex-1?'period-before':''} ${i===currentIndex?'current':''}">${archive&&i===values.length-1?deltaHTML(v):archive?rankHTML(v.text,v):rankHTML(v,null,i===currentIndex?r.urls?.[e]:null,i===currentIndex?r[e].manual:undefined)}${view?.compact&&i===currentIndex?currentRankDelta(r[e].change):''}</td>`).join('');
       }).join('');
       return `<tr>${query}${cells}</tr>`;
     }).join('');

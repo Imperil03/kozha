@@ -187,7 +187,7 @@
         const manual = engine==='google' ? manualChecks.get(row.id)?.date : undefined;
         return [engine, {history:[...earlier, row[engine]], change:change(priorPosition, row[engine]), ...(manual?{manual}:{})}];
       }));
-      return {...row, ...positions};
+      return {...row, ...positions, isNew:!knownQueries.has(query)};
     });
     // Use the same counts as the published October report. New November
     // keywords count outside the top 10 on earlier dates and join the current total.
@@ -198,6 +198,13 @@
       const hasBaseline = oldMeasured.length > 0 || Boolean(previous &&
         measuredNow.some(row => !knownQueries.has(normalizeQuery(row.query))));
       const metrics = {measured:measuredNow.length, beforeDate:previous?.date ?? null, afterDate:current.date};
+      if (engine==='google' && report.googleRecheck) {
+        const newQueries = measuredNow.filter(row => row.isNew);
+        const improved = measuredNow.filter(row => !row.isNew && row.google.change.kind==='up').length;
+        metrics.newQueries = {total:newQueries.length,
+          top10:newQueries.filter(row => Number.isInteger(row.google.history[2])&&row.google.history[2]<=10).length};
+        metrics.improved = improved;
+      }
       for (const top of [10, 3]) {
         const inTop = rank => Number.isInteger(rank) && rank <= top;
         const before = hasBaseline ? oldMeasured.filter(row => inTop(row[engine])).length : null;
@@ -361,7 +368,7 @@
     }
     const expected = new Map(current.rows.map(row => [row.id,row.query]));
     for (const check of checks) {
-      if (expected.get(check.id)!==check.query || check.date!==current.date || !Number.isInteger(check.google) ||
+      if (!expected.has(check.id) || expected.get(check.id)!==check.query || check.date!==current.date || !Number.isInteger(check.google) ||
           check.google<1 || check.google>100 || (check.urls?.google!==undefined&&!ownRankingUrl(check.urls.google))) {
         throw Error('Ручная позиция Google не совпадает с текущим отчётом.');
       }
