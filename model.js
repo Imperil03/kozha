@@ -461,7 +461,7 @@
         const evidence=work.evidence||[];
         evidence.forEach(validateImage);
         if(work.beforeAfter!==undefined&&typeof work.beforeAfter!=='boolean')throw Error('Некорректная настройка сравнения.');
-        if(work.beforeAfter&&(evidence.length!==2||evidence.some(i=>typeof i.alt!=='string'||!i.alt.trim()))) {
+        if(work.beforeAfter&&(evidence.length<2||evidence.slice(0,2).some(i=>typeof i.alt!=='string'||!i.alt.trim()))) {
           throw Error('Для сравнения нужны два снимка с описаниями.');
         }
       }

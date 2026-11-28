@@ -60,6 +60,7 @@
   background:white;
 }
 .snapshot-dialog::backdrop{background:rgba(26,23,38,.7)}
+.snapshot-dialog-wide{width:min(1200px,calc(100vw - 24px))}
 .snapshot-header{
   position:sticky;
   top:0;

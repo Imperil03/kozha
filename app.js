@@ -379,10 +379,10 @@
     $('detail-title').textContent=work.title.text;$('detail-meta').hidden=true;
     const sections=work.details||[['Что сделали',work.description],['Для чего это нужно',work.why],['Материалы',work.attachment]].filter(([,c])=>c.text).map(([title,c])=>({title:{text:title},content:[c]}));
     const sectionContent=sections.map((section,i)=>`<section class="detail-section"><h3>${cellHTML(section.title)}</h3>${detailContentHTML([...section.content,...(work.details&&i===sections.length-1&&work.attachment.text?[work.attachment]:[])])}</section>`).join('');
-    const content=work.beforeAfter
-      ? beforeAfterHTML(work.evidence)+sectionContent
-      : sectionContent+(work.evidence||[]).map(imageHTML).join('');
-    $('detail-body').innerHTML=`<div class="actual-result">${content}</div>`;
+    const pictures=work.evidence||[];
+    const comparison=work.beforeAfter?beforeAfterHTML(pictures.slice(0,2)):'';
+    const otherPictures=work.beforeAfter?pictures.slice(2):pictures;
+    $('detail-body').innerHTML=`<div class="actual-result">${comparison}${sectionContent}${otherPictures.map(imageHTML).join('')}</div>`;
     if(!dialog.open){dialog.showModal();document.body.classList.add('dialog-open');}
     $('detail-body').scrollTop=0;$('close-detail').focus({preventScroll:true});currentDetail=work.id;
   }
@@ -448,6 +448,7 @@
     image.src=original.currentSrc||original.src;
     image.alt=original.alt;
     $('snapshot-title').textContent=button.dataset.snapshot;
+    snapshotDialog.classList.toggle('snapshot-dialog-wide', Number(original.getAttribute('width'))>Number(original.getAttribute('height')));
     snapshotDialog.showModal();
     snapshotDialog.scrollTop=0;
   });

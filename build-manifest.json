@@ -1,11 +1,11 @@
 {
   "files": {
-    "index.html": "38fa14f82b784df47bf68d60d26b0780f5911c6f287eb88bead35ce2b61e134f",
+    "index.html": "ec5e54537286eb0c570194f1007178f506352ce6b8f74b1d92c2dcb3a63410ea",
     "styles.css": "631f88daee0bd2bc54047003d8930cb554ab8551ec251c1a02b93bb1f3107122",
     "results.css": "1108e1eb5b5174f26040baaf949fdcb566848b6c37b3c762176e520786d27d50",
-    "archive.css": "a5cd09f9feb06eb2be5685dd1fa98faa384184d57c613fd22a0a5bf78c1e07db",
-    "model.js": "2ae3f66ac47c532d3391397d16f66b48a264f54121ad9eef5431003802a86ef0",
-    "app.js": "3e200371dbab827cef37a562fac7853f72854951f07f397d7a19b5bcb7aaaa41",
+    "archive.css": "974b969fd808e4d21c266f46664439277950511ac78203c6faa002735a04e114",
+    "model.js": "fe5d494ad2dad34b33bd32b81e91fbac2d1be5348b6ad0eed1250d8f5bfb3b95",
+    "app.js": "33e648fbade50a4320bbc79fb8b677541e79d39bb9123f2c953609a57f9a463d",
     "assets/fonts/Montserrat-Regular.woff2": "133eee529400866a00fdd329c3b253d6c4a4e8c87c40ab502394e4f8cbd4789f",
     "assets/fonts/Montserrat-Medium.woff2": "535beca8eb5df516ef813a1b8b716925345dd079b7aa10bc83f8794d65e1e7f3",
     "assets/fonts/Montserrat-SemiBold.woff2": "defb5292312d3eb578c0eea6f795f3f0f79fa76d67a5c4a774c1d8e5517a49b2",
@@ -16,6 +16,7 @@
     "evidence/archive-37bf303c3cdc2d70.png": "37bf303c3cdc2d706454ef6edf55d2f33cc1a1e1e9e756ce2edf2f30f3879e9a",
     "evidence/archive-1dab6c4d2e1cca43.png": "1dab6c4d2e1cca4365c7a2bea8e5b1697a588753784760c019e4fd69d231767e",
     "evidence/korrektsiya-figury-2026-10-21.jpg": "efb35a94f202fa384c8416834fe08f5bf8454b6c8d58bdc2b2a09787ad31cfe5",
+    "evidence/about-page-before-20261111.jpg": "f26e01c3b5d62b21940f785202cdea91c4d4d10d4fbffc359521c415b462ae76",
     "evidence/about-page-2026-11.png": "9db794293e14c594652b307d51693ddb736f88e007601e131edcaf562dbc1b2d",
     "evidence/about-directions-2026-11.png": "0d55b1a8e37f1767051a24f6e0859e3853f6ac3649cb20f630a03585618667bd",
     "evidence/menu-navigation-2026-11.png": "deaff7c646ac1387086c7edaf9754676e0d456de7f26ff7ec44b1d79562e5533",
@@ -26,7 +27,7 @@
     "evidence/kozha-seo-audit-2026-10-16.xlsx": "3374109c1d2098084589d4501f86e14ae457b2f87f10662001f039854051406d",
     "evidence/kozha-mobile-performance-2026-10-16.xlsx": "e2093fd59c6db474607e3f1865af2da615412cbf114f1ce70d0032f0041b091a",
     "evidence/kozha-seo-page-priorities-2026-10-17.xlsx": "374ad6d0453d8f8772ff143b459a78e26c3a2d249184c6243e75536246745da2",
-    "report-data.js": "b763550fef8f32e5377c4c6ba1499fd8ccb2f8af8fe42b1d31a9e4a9b1badc10",
+    "report-data.js": "401dfcd7d06f08c2f2e782551a5df824f89c10c0c393ea05fa3daaa985de91e3",
     ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }
 }
