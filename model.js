@@ -102,6 +102,9 @@
   }
   function selectRankingSeries(report,seriesId) {
     const series=report.rankingSeries||[];
+    if (report.month==='2026-11' && report.rankings?.after && (report.googleRecheck || report.googleManualChecks)) {
+      return {id:'topvisor',label:'Ноябрьские позиции',...report.rankings};
+    }
     if(seriesId==='topvisor'&&report.rankings?.after)return {id:'topvisor',label:'Топвизор — сохранённая история',...report.rankings};
     const selected=series.find(s=>s.id===seriesId)||series.at(-1);
     if(selected)return selected;
@@ -153,7 +156,17 @@
     return rankingsView({...rankings,before:scope(rankings.before),after:scope(rankings.after)});
   }
   function novemberRankingsView(report, rankings, filters) {
-    const current = {...rankings.after, rows:filterRankingPopulation(rankings.after.rows, filters)};
+    const googleRows = new Map((report.googleRecheck?.rows ?? []).map(row => [row.id, row]));
+    const manualChecks = new Map((report.googleManualChecks ?? []).map(row => [row.id, row]));
+    const verifiedRows = rankings.after.rows.map(row => {
+      const check = manualChecks.get(row.id) ?? googleRows.get(row.id);
+      if (!check) return row;
+      const urls = {...row.urls};
+      delete urls.google;
+      if (check.urls?.google) urls.google = check.urls.google;
+      return {...row, google:check.google, urls};
+    });
+    const current = {...rankings.after, rows:filterRankingPopulation(verifiedRows, filters)};
     const initial = report.rankingHistory?.initial;
     const previous = report.rankingHistory?.previous;
     const history = [initial, previous].filter(Boolean);
@@ -171,7 +184,8 @@
           return hasSnapshot && !knownQueries.has(query) ? 101 : undefined;
         });
         const priorPosition = earlier[1] === 101 ? null : earlier[1];
-        return [engine, {history:[...earlier, row[engine]], change:change(priorPosition, row[engine])}];
+        const manual = engine==='google' ? manualChecks.get(row.id)?.date : undefined;
+        return [engine, {history:[...earlier, row[engine]], change:change(priorPosition, row[engine]), ...(manual?{manual}:{})}];
       }));
       return {...row, ...positions};
     });
@@ -291,7 +305,7 @@
     try{const u=new URL(safe);return (u.hostname==='kozhaclinic.ru'||u.hostname.endsWith('.kozhaclinic.ru'))&&
       ![...u.searchParams.keys()].some(k=>/^(?:key|api_?key|token|access_?token|authorization|user)$/i.test(k));}catch{return false;}
   }
-  function validateSnapshot(snap,{complete=false}={}){
+  function validateSnapshot(snap,{complete=false,checkedEngines=ENGINES}={}){
     if(!snap||!validDate(snap.date)||!Array.isArray(snap.rows)||new Set(snap.rows.map(r=>r.id)).size!==snap.rows.length)throw Error('Некорректный или повторный замер.');
     if(complete&&!snap.rows.length)throw Error('Пустой срез позиций.');
     const queries=new Set();
@@ -299,7 +313,7 @@
       if(typeof row.id!=='string'||!row.id||typeof row.query!=='string'||!row.query.trim()||typeof row.direction!=='string')throw Error('Некорректный запрос замера.');
       const key=normalizeQuery(row.query);if(queries.has(key))throw Error('Повторные запросы API.');queries.add(key);
       if(row.cohorts!==undefined&&(!Array.isArray(row.cohorts)||new Set(row.cohorts).size!==row.cohorts.length||row.cohorts.some(c=>!['base','september','october'].includes(c))))throw Error('Некорректный набор запросов.');
-      for(const e of ENGINES){
+      for(const e of checkedEngines){
         if(row[e]!==undefined&&!measured(row[e]))throw Error('Некорректная позиция API.');
         if(complete&&!measured(row[e]))throw Error('Неполный срез позиций.');
         const meta=snap.engines?.[e],depth=typeof snap.depth==='object'?snap.depth?.[e]:snap.depth;
@@ -310,7 +324,7 @@
     }
     if(snap.engines!==undefined){
       const times=[];
-      for(const e of ENGINES){
+      for(const e of checkedEngines){
         const m=snap.engines[e];
         if(!m||['sourceLabel','method','region','device','language'].some(k=>typeof m[k]!=='string'||!m[k].trim())||
           !((Number.isInteger(m.regionId)&&m.regionId>0)||(typeof m.regionId==='string'&&/^[1-9]\d*$/.test(m.regionId)))||
@@ -323,6 +337,35 @@
       }
       if(Math.max(...times)-Math.min(...times)>DAY)throw Error('Окно сбора позиций превышает 24 часа.');
     }else if(complete)throw Error('Нет условий замера XMLStock.');
+  }
+  function validateGoogleRecheck(report) {
+    const {googleRecheck:check} = report;
+    validateSnapshot(check,{complete:true,checkedEngines:['google']});
+    const latest = report.rankings?.after;
+    const previous = report.rankingHistory?.previous;
+    const google = check.engines.google;
+    const localDate = value => new Date(Date.parse(value) + 5*3600000).toISOString().slice(0,10);
+    if (!latest || check.date!==latest.date || check.sourceLabel!=='XMLStock' ||
+        !comparableEngine(previous,check,'google') || localDate(google.observedFrom)!==check.date ||
+        localDate(google.observedTo)!==check.date || check.rows.length!==latest.rows.length) {
+      throw Error('Проверка Google не совпадает с настройками отчёта.');
+    }
+    const expected = new Map(latest.rows.map(row => [row.id,row.query]));
+    if (check.rows.some(row => expected.get(row.id)!==row.query)) throw Error('Неверный набор запросов для проверки Google.');
+  }
+  function validateGoogleManualChecks(report) {
+    const checks = report.googleManualChecks;
+    const current = report.rankings?.after;
+    if (!current || !Array.isArray(checks) || !checks.length || new Set(checks.map(row => row.id)).size!==checks.length) {
+      throw Error('Некорректный список ручных проверок Google.');
+    }
+    const expected = new Map(current.rows.map(row => [row.id,row.query]));
+    for (const check of checks) {
+      if (expected.get(check.id)!==check.query || check.date!==current.date || !Number.isInteger(check.google) ||
+          check.google<1 || check.google>100 || (check.urls?.google!==undefined&&!ownRankingUrl(check.urls.google))) {
+        throw Error('Ручная позиция Google не совпадает с текущим отчётом.');
+      }
+    }
   }
   function validateTraffic(traffic){
     if(!traffic||['sourceLabel','metric','attribution'].some(k=>typeof traffic[k]!=='string'||!traffic[k].trim())||
@@ -430,6 +473,8 @@
           if(!report.rankings.after.date.startsWith(report.month+'-')) throw Error('Замер относится к другому месяцу.');
           for(const snap of [report.rankings.before,report.rankings.after].filter(Boolean))validateSnapshot(snap);
         }
+        if(report.googleRecheck!==undefined)validateGoogleRecheck(report);
+        if(report.googleManualChecks!==undefined)validateGoogleManualChecks(report);
         if(report.rankingSeries!==undefined){
           if(!Array.isArray(report.rankingSeries))throw Error('Некорректные серии позиций.');
           const seriesIds=new Set();

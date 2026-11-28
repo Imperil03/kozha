@@ -155,34 +155,30 @@
     return value===null?'':(value>0?'+':'')+number(value)+'%';
   }
   function novemberTrafficHTML(traffic) {
-    const selected = traffic.comparisons.find(item => item.id===state.trafficPeriod) ?? traffic.comparisons[0];
     const forecast = M.forecastTraffic(traffic);
-    const difference = selected.after.total-selected.before.total;
+    const month = {id:'month', label:'Месяц', before:traffic.forecast.previousMonth, after:forecast.month};
+    const periods = [month, ...traffic.comparisons];
+    const selected = periods.find(item => item.id===state.trafficPeriod) ?? month;
+    const monthly = selected.id===month.id;
+    const difference = selected.after.total - selected.before.total;
     const tone = difference > 0 ? 'positive' : difference < 0 ? 'negative' : 'neutral';
     const percent = trafficPercent(selected.before.total,selected.after.total);
-    const monthPercent = trafficPercent(traffic.forecast.previousMonth.total,forecast.month.total);
-    const controls = traffic.comparisons.map(item => `<button type="button" data-traffic-period="${esc(item.id)}" aria-pressed="${item.id===selected.id}">${esc(item.label)}</button>`).join('');
+    const controls = periods.map(item => `<button type="button" data-traffic-period="${esc(item.id)}" aria-pressed="${item.id===selected.id}">${esc(item.label)}</button>`).join('');
+    const beforeLabel = monthly ? 'Октябрь' : periodLabel(selected.before);
+    const afterLabel = monthly ? 'Ноябрь' : periodLabel(selected.after);
     return `<section id="organic-traffic" class="november-traffic surface" aria-labelledby="organic-title">
       <div class="compact-traffic-heading"><h3 id="organic-title">Поисковый трафик</h3>
         <div class="traffic-period-controls" role="group" aria-label="Период сравнения">${controls}</div></div>
-      <div class="compact-traffic-metrics">
-        <div class="compact-traffic-comparison">
-          <p class="compact-traffic-label">${periodLabel(selected.after)} к ${periodLabel(selected.before)} · полные недели</p>
-          <div class="compact-traffic-values"><span>${number(selected.before.total)}</span>${icon('arrow')}
-            <strong>${number(selected.after.total)}</strong>${percent===null?'':`<span class="kpi-delta ${tone}">${signedNumber(percent)}%</span>`}</div></div>
-        <div class="compact-traffic-estimate"><p class="compact-traffic-label">Прогноз на ноябрь</p>
-          <div class="compact-traffic-values"><strong>≈ ${number(forecast.month.total)}</strong><span>визитов</span>${monthPercent===null?'':`<span class="compact-month-comparison">${signedNumber(monthPercent)}% к октябрю</span>`}</div>
-          <p class="compact-traffic-fact">${number(traffic.forecast.month.total)} за ${periodLabel(traffic.forecast.month)} + ${number(forecast.month.extra)} за ${shortDate(traffic.forecast.days[0].date)}–${shortDate(forecast.month.end)} по прогнозу</p></div>
+      <div class="compact-traffic-comparison">
+        <div class="compact-traffic-observation"><span>${beforeLabel}</span><strong>${number(selected.before.total)}</strong></div>
+        ${icon('arrow')}
+        <div class="compact-traffic-observation traffic-current"><span>${afterLabel}</span><strong ${monthly?'title="Оценка за полный месяц"':''}>${monthly?'≈ ':''}${number(selected.after.total)}</strong></div>
+        ${percent===null?'':`<span class="kpi-delta ${tone}">${monthly?'≈ ':''}${signedNumber(percent)}%</span>`}
       </div>
       <div class="compact-traffic-history">
         <div class="compact-chart-heading"><h4 id="traffic-trend-title">Визиты из поиска по неделям</h4>
           <div class="compact-chart-legend"><span><i aria-hidden="true"></i>Факт</span><span><i class="forecast-key" aria-hidden="true"></i>Прогноз</span></div></div>
         <div id="traffic-plot"></div>
-        <div class="compact-chart-footer">
-          <label class="compact-week-picker">Неделя на графике <input id="traffic-week" type="range" min="0" max="${traffic.weeks.length}" step="1" value="${traffic.weeks.length}"></label>
-          <p id="traffic-week-readout" role="status" aria-live="polite"></p>
-        </div>
-        <p class="compact-traffic-source">${esc(traffic.sourceLabel)} · Прогноз по тем же дням недели за 4 предыдущие недели.</p>
       </div></section>`;
   }
   function renderNovemberTrafficChart(traffic) {
@@ -191,9 +187,7 @@
     const forecast = M.forecastTraffic(traffic).week;
     const weeks = [...traffic.weeks, forecast];
     const last = weeks.length-1;
-    const selected = Math.max(0, Math.min(last,state.trafficWeek ?? last));
-    state.trafficWeek = selected;
-    const left = 37, right = 18, top = 12, height = 196, bottom = height-26;
+    const left = 35, right = 20, top = 21, height = width<500?168:192, bottom = height-24;
     const peak = Math.max(50, ...weeks.map(week => week.total));
     const step = Math.ceil(peak/200)*50;
     const maximum = step*4;
@@ -206,26 +200,29 @@
       return `<line class="compact-chart-grid" x1="${left}" x2="${width-right}" y1="${y(value)}" y2="${y(value)}"/>
         <text x="${left-8}" y="${y(value)+4}" text-anchor="end">${number(value)}</text>`;
     }).join('');
-    const labelCount = width<500?4:8;
-    const labels = Array.from({length:labelCount},(_,i) => Math.round(last*i/(labelCount-1))).map(index =>
-      `<text x="${x(index)}" y="${height-5}" text-anchor="${index===0?'start':index===last?'end':'middle'}">${shortDate(weeks[index].start)}</text>`).join('');
-    const week = weeks[selected];
+    const monthFormat = new Intl.DateTimeFormat('ru-RU',{month:'short',timeZone:'UTC'});
+    const monthStep = width<500?3:width<800?2:1;
+    const labels = weeks.flatMap((week,index) => {
+      const month = Number(week.start.slice(5,7));
+      const monthChanged = index===0 || weeks[index-1].start.slice(5,7)!==week.start.slice(5,7);
+      if (!monthChanged || (month-1)%monthStep!==0) return [];
+      const label = monthFormat.format(new Date(week.start+'T00:00:00Z')).replace(/\.$/,'');
+      return `<text x="${x(index)}" y="${height-5}" text-anchor="${index===0?'start':'middle'}">${label}</text>`;
+    }).join('');
     const projection = `${x(last-1)},${y(weeks[last-1].total)} ${x(last)},${y(forecast.total)}`;
     const hitAreas = weeks.map((point,index) => {
       const boundary = index===0?left:x(index)-dx/2;
       const hitWidth = index===0||index===last?dx/2:dx;
-      return `<rect class="traffic-week-hit" data-traffic-week="${index}" x="${boundary}" y="${top}" width="${hitWidth}" height="${bottom-top}">
+      return `<rect class="traffic-week-hit" x="${boundary}" y="${top}" width="${hitWidth}" height="${bottom-top}">
         <title>${periodLabel(point)} · ${index===last?'Прогноз ':''}${number(point.total)} визитов</title></rect>`;
     }).join('');
-    plot.innerHTML = `<svg class="compact-week-chart" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="traffic-trend-title">
-      ${ticks}<polygon class="compact-chart-area" points="${left},${bottom} ${points} ${x(last-1)},${bottom}"/>
+    plot.innerHTML = `<svg class="compact-week-chart" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="traffic-trend-title" aria-describedby="november-chart-desc">
+      <desc id="november-chart-desc">${periodLabel(traffic.weeks[0])} — ${periodLabel(forecast)}. Последняя неделя около ${number(forecast.total)} визитов, показана пунктиром.</desc>
+      <polygon class="compact-chart-area" points="${left},${bottom} ${points} ${x(last-1)},${bottom}"/>${ticks}
       <polyline class="compact-chart-fact" points="${points}"/><polyline class="compact-chart-projection" points="${projection}"/>
-      <line class="compact-chart-cursor" x1="${x(selected)}" x2="${x(selected)}" y1="${top}" y2="${bottom}"/>
-      <circle class="compact-chart-dot${selected===last?' projected':''}" cx="${x(selected)}" cy="${y(week.total)}" r="4"/>
+      <circle class="compact-chart-dot projected" cx="${x(last)}" cy="${y(forecast.total)}" r="4"/>
+      <text class="compact-chart-end-label" x="${x(last)}" y="${y(forecast.total)-10}" text-anchor="end">≈ ${number(forecast.total)}</text>
       ${labels}${hitAreas}</svg>`;
-    $('traffic-week').value = String(selected);
-    $('traffic-week').setAttribute('aria-valuetext',`${periodLabel(week)}, ${selected===last?'прогноз ':''}${number(week.total)} визитов`);
-    $('traffic-week-readout').innerHTML = `${periodLabel(week)} <strong>${selected===last?'≈ ':''}${number(week.total)}</strong> визитов${selected===last?' · прогноз':''}`;
   }
   function trafficSummaryHTML(){
     const comparisons=report.traffic?.comparisons;
@@ -297,6 +294,12 @@
     if(href&&/^https?:\/\//i.test(href)){const hostname=new URL(href).hostname;if(hostname==='kozhaclinic.ru'||hostname.endsWith('.kozhaclinic.ru'))return `<a class="rank-result-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="Найденная страница: ${esc(href)}">${html}${icon('external')}<span class="sr-only">Открыть найденную страницу</span></a>`;}
     return html;
   }
+  function currentRankHTML(row, engine, value) {
+    const content = rankHTML(value,null,row.urls?.[engine]);
+    return engine==='google' && row.google?.manual
+      ? `<span title="Ручная проверка Google от ${date(row.google.manual)}">${content}</span>`
+      : content;
+  }
   function deltaHTML(c){
     if(['up','down'].includes(c.kind))return `<span class="delta ${c.kind==='up'?'positive':'negative'}"><span aria-hidden="true">${icon(c.kind)}${number(c.amount)}</span><span class="sr-only">${c.kind==='up'?'Рост':'Снижение'} на ${c.amount}</span></span>`;
     const labels={appeared:['Появился','Нов.'],lost:['За пределами','Вне'],same:['Без изменений','0'],no_data:['Нет сравнения','—']};
@@ -318,7 +321,7 @@
       const cells=engines.map(e=>{
         const values=archive?[...r[e],r.changes[e].change]:r[e].history;
         const currentIndex=archive?values.length-2:2;
-        return values.map((v,i)=>`<td headers="${esc(qid)} engine-${e} rank-${e}-${i}" class="engine-${e} ${i===0?'engine-start':''} ${i===currentIndex-1?'period-before':''} ${i===currentIndex?'current':''}">${archive&&i===values.length-1?deltaHTML(v):archive?rankHTML(v.text,v):rankHTML(v,null,i===currentIndex?r.urls?.[e]:null)}${view?.compact&&i===currentIndex?currentRankDelta(r[e].change):''}</td>`).join('');
+        return values.map((v,i)=>`<td headers="${esc(qid)} engine-${e} rank-${e}-${i}" class="engine-${e} ${i===0?'engine-start':''} ${i===currentIndex-1?'period-before':''} ${i===currentIndex?'current':''}">${archive&&i===values.length-1?deltaHTML(v):archive?rankHTML(v.text,v):i===currentIndex?currentRankHTML(r,e,v):rankHTML(v,null,null)}${view?.compact&&i===currentIndex?currentRankDelta(r[e].change):''}</td>`).join('');
       }).join('');
       return `<tr>${query}${cells}</tr>`;
     }).join('');
@@ -337,9 +340,8 @@
     }
     refreshRankingView();
     if (view?.compact) {
-      const context = `${date(view.timeline.dates[2])} · Топвизор · ${queryCount(view.rows.length)} · Сургут, смартфоны`;
       return `<div class="november-results"><div class="results-heading november-heading"><h2>Результаты за ${M.monthLabel(state.month).toLowerCase()}</h2>
-        <p>${esc(context)}</p>${report.intro?.length?proseHTML(report.intro):''}</div>${trafficHTML()}${rankingPanelsHTML()}${tableHTML()}</div>`;
+        ${report.intro?.length?proseHTML(report.intro):''}</div>${trafficHTML()}${rankingPanelsHTML()}${tableHTML()}</div>`;
     }
     const heading=`<div class="results-heading client-results-heading"><h2>Результаты за ${M.monthLabel(state.month).toLowerCase()}</h2>${report.intro?.length?proseHTML(report.intro):trafficSummaryHTML()}</div>`;
     if(!view)return heading+trafficHTML()+pendingHTML('results');
