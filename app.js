@@ -10,6 +10,11 @@
   const state={...M.readRoute(data,location.href),filters:{search:'',direction:'',trend:'all'},limit:25,engine:'yandex',seriesId:null,cohort:'all',trafficWeek:null,trafficPeriod:null,trafficVisible:new Set(['total','google','yandex'])};
   const number=v=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(v);
   const date=v=>v?new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'}).format(new Date(v+'T12:00:00Z')):'';
+  const shortDate = value => date(value).slice(0,5);
+  const periodLabel = period => `${shortDate(period.start)}–${shortDate(period.end)}`;
+  const signedNumber = value => (value>0?'+':value<0?'−':'')+number(Math.abs(value));
+  const plural = new Intl.PluralRules('ru-RU');
+  const queryCount = count => `${number(count)} ${{one:'запрос',few:'запроса',many:'запросов'}[plural.select(count)]}`;
   const icon=(name,cls='')=>`<svg class="${cls}" aria-hidden="true" viewBox="0 0 24 24">${{
     arrow:'<path d="M5 12h14m-5-5 5 5-5 5"/>',chevron:'<path d="m9 5 7 7-7 7"/>',external:'<path d="M7 17 17 7M7 7h10v10"/>',
     chart:'<path d="M4 3v17h17M9 15v-4m5 4V6m5 9V9"/>',work:'<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2m-6 6h6m-6 5h6"/>',
@@ -70,10 +75,33 @@
   }
   function kpisHTML(){
     if(report.kind==='archive')return `<div class="engine-kpi-grid">${engines.map(e=>`<section class="engine-kpi-card surface engine-${e}"><h3 class="searcher-name">${e==='yandex'?'Яндекс':'Google'}</h3><div class="engine-kpi-metrics">${report.metrics[e].map(archiveMetricHTML).join('')}</div></section>`).join('')}</div>`;
+    if (view.compact) return novemberKpisHTML();
     return `<div id="ranking-kpis" class="engine-kpi-grid client-kpi-grid">${engines.map(e=>`<section class="engine-kpi-card surface engine-${e}"><h3 class="searcher-name">${e==='yandex'?'Яндекс':'Google'}</h3><div class="engine-kpi-metrics">${[10,3].map(top=>{
       const values=view.timeline.stats[e]['top'+top],before=values[1],after=values[2];
       return `<div class="engine-kpi-metric"><h4>Топ-${top}</h4><div class="kpi-values"><div><span class="kpi-period">Было</span><span class="number before">${number(before)}</span></div>${icon('arrow','kpi-arrow')}<div><span class="kpi-period">Стало</span><span class="number neutral">${number(after)}</span></div></div><p class="kpi-count">из ${rows.length} запросов${rows.length?' · '+number(after/rows.length*100)+'%':''}</p></div>`;
     }).join('')}</div></section>`).join('')}</div>`;
+  }
+  function novemberKpisHTML() {
+    function metricHTML(stats, top) {
+      const metric = stats['top'+top];
+      if (!stats.measured) return `<div class="engine-kpi-metric"><h4>Топ-${top}</h4><p class="no-metric">Нет данных</p></div>`;
+      const tone = metric.delta > 0 ? 'positive' : metric.delta < 0 ? 'negative' : 'neutral';
+      const toneClass = tone === 'neutral' ? '' : tone;
+      const before = metric.before === null ? '' : `<div class="kpi-observation"><time datetime="${stats.beforeDate}">${date(stats.beforeDate).slice(0,5)}</time><span class="kpi-prior-number">${number(metric.before)}</span></div>`;
+      const badge = metric.delta === null ? '' : `<span class="kpi-delta ${tone}" aria-label="Изменение ${signedNumber(metric.delta)}">${signedNumber(metric.delta)}</span>`;
+      return `<div class="engine-kpi-metric"><h4>Топ-${top}</h4><div class="compact-kpi-values">
+        ${before}<div class="kpi-observation"><time datetime="${stats.afterDate}">${date(stats.afterDate).slice(0,5)}</time>
+        <strong class="kpi-current-number ${toneClass}">${number(metric.current)}</strong></div>${badge}</div>
+        <p class="kpi-count">${number(metric.current / stats.measured * 100)}% запросов</p></div>`;
+    }
+    const cards = engines.map(engine => {
+      const stats = view.stats[engine];
+      return `<section class="engine-kpi-card surface engine-${engine}" aria-labelledby="november-${engine}">
+        <div class="compact-kpi-heading"><h3 id="november-${engine}" class="searcher-name">${engine==='yandex'?'Яндекс':'Google'}</h3>
+        <p>${stats.measured===rows.length?queryCount(rows.length):`${number(stats.measured)} из ${number(rows.length)} с замером`}</p></div>
+        <div class="engine-kpi-metrics">${[10,3].map(top=>metricHTML(stats,top)).join('')}</div></section>`;
+    });
+    return `<div id="ranking-kpis" class="engine-kpi-grid november-kpis">${cards.join('')}</div>`;
   }
   function chartsHTML(){
     const archive=report.kind==='archive';
@@ -105,15 +133,17 @@
   function monitoringControlsHTML(){
     const all=M.rankingsView(rankingPair)?.rows||[];
     const scopes=[['all','Все запросы',all.length],['base','Базовые',all.filter(r=>r.cohorts?.includes('base')||!r.cohorts?.length).length],['september','Сентябрь',all.filter(r=>r.cohorts?.includes('september')||r.direction==='Сентябрь 2026').length],['october','Октябрь',all.filter(r=>r.cohorts?.includes('october')).length]].filter(([id,,count])=>count>0&&(id!=='base'||count<all.length));
+    if (view?.compact && scopes.length===1) return '';
     return `<div class="filter-field cohort"><label for="ranking-cohort">Выборка запросов</label><div class="select-wrap"><select id="ranking-cohort">${scopes.map(([id,label,count])=>`<option value="${id}" ${id===state.cohort?'selected':''}>${label} — ${count}</option>`).join('')}</select>${icon('chevron')}</div></div>`;
   }
   function rankingPanelsHTML(){
-    return kpisHTML()+chartsHTML();
+    return kpisHTML()+(view.compact?'':chartsHTML());
   }
   function updateRankingPopulation(){
     refreshRankingView();
     if(!view)return;
-    $('ranking-kpis').outerHTML=kpisHTML();$('ranking-charts').outerHTML=chartsHTML();
+    $('ranking-kpis').outerHTML=kpisHTML();
+    if ($('ranking-charts')) $('ranking-charts').outerHTML=chartsHTML();
     renderQueries({resetScroll:true});
   }
 
@@ -124,9 +154,83 @@
   function signedPercent(value){
     return value===null?'':(value>0?'+':'')+number(value)+'%';
   }
+  function novemberTrafficHTML(traffic) {
+    const selected = traffic.comparisons.find(item => item.id===state.trafficPeriod) ?? traffic.comparisons[0];
+    const forecast = M.forecastTraffic(traffic);
+    const difference = selected.after.total-selected.before.total;
+    const tone = difference > 0 ? 'positive' : difference < 0 ? 'negative' : 'neutral';
+    const percent = trafficPercent(selected.before.total,selected.after.total);
+    const monthPercent = trafficPercent(traffic.forecast.previousMonth.total,forecast.month.total);
+    const controls = traffic.comparisons.map(item => `<button type="button" data-traffic-period="${esc(item.id)}" aria-pressed="${item.id===selected.id}">${esc(item.label)}</button>`).join('');
+    return `<section id="organic-traffic" class="november-traffic surface" aria-labelledby="organic-title">
+      <div class="compact-traffic-heading"><h3 id="organic-title">Поисковый трафик</h3>
+        <div class="traffic-period-controls" role="group" aria-label="Период сравнения">${controls}</div></div>
+      <div class="compact-traffic-metrics">
+        <div class="compact-traffic-comparison">
+          <p class="compact-traffic-label">${periodLabel(selected.after)} к ${periodLabel(selected.before)} · полные недели</p>
+          <div class="compact-traffic-values"><span>${number(selected.before.total)}</span>${icon('arrow')}
+            <strong>${number(selected.after.total)}</strong>${percent===null?'':`<span class="kpi-delta ${tone}">${signedNumber(percent)}%</span>`}</div></div>
+        <div class="compact-traffic-estimate"><p class="compact-traffic-label">Прогноз на ноябрь</p>
+          <div class="compact-traffic-values"><strong>≈ ${number(forecast.month.total)}</strong><span>визитов</span>${monthPercent===null?'':`<span class="compact-month-comparison">${signedNumber(monthPercent)}% к октябрю</span>`}</div>
+          <p class="compact-traffic-fact">${number(traffic.forecast.month.total)} за ${periodLabel(traffic.forecast.month)} + ${number(forecast.month.extra)} за ${shortDate(traffic.forecast.days[0].date)}–${shortDate(forecast.month.end)} по прогнозу</p></div>
+      </div>
+      <div class="compact-traffic-history">
+        <div class="compact-chart-heading"><h4 id="traffic-trend-title">Визиты из поиска по неделям</h4>
+          <div class="compact-chart-legend"><span><i aria-hidden="true"></i>Факт</span><span><i class="forecast-key" aria-hidden="true"></i>Прогноз</span></div></div>
+        <div id="traffic-plot"></div>
+        <div class="compact-chart-footer">
+          <label class="compact-week-picker">Неделя на графике <input id="traffic-week" type="range" min="0" max="${traffic.weeks.length}" step="1" value="${traffic.weeks.length}"></label>
+          <p id="traffic-week-readout" role="status" aria-live="polite"></p>
+        </div>
+        <p class="compact-traffic-source">${esc(traffic.sourceLabel)} · Прогноз по тем же дням недели за 4 предыдущие недели.</p>
+      </div></section>`;
+  }
+  function renderNovemberTrafficChart(traffic) {
+    const plot = $('traffic-plot');
+    const width = Math.max(240, plot.clientWidth || 960);
+    const forecast = M.forecastTraffic(traffic).week;
+    const weeks = [...traffic.weeks, forecast];
+    const last = weeks.length-1;
+    const selected = Math.max(0, Math.min(last,state.trafficWeek ?? last));
+    state.trafficWeek = selected;
+    const left = 37, right = 18, top = 12, height = 196, bottom = height-26;
+    const peak = Math.max(50, ...weeks.map(week => week.total));
+    const step = Math.ceil(peak/200)*50;
+    const maximum = step*4;
+    const dx = (width-left-right)/last;
+    const x = index => left+index*dx;
+    const y = value => bottom-value/maximum*(bottom-top);
+    const points = traffic.weeks.map((week,index) => `${x(index)},${y(week.total)}`).join(' ');
+    const ticks = [0,1,2,3,4].map(index => {
+      const value = index*step;
+      return `<line class="compact-chart-grid" x1="${left}" x2="${width-right}" y1="${y(value)}" y2="${y(value)}"/>
+        <text x="${left-8}" y="${y(value)+4}" text-anchor="end">${number(value)}</text>`;
+    }).join('');
+    const labelCount = width<500?4:8;
+    const labels = Array.from({length:labelCount},(_,i) => Math.round(last*i/(labelCount-1))).map(index =>
+      `<text x="${x(index)}" y="${height-5}" text-anchor="${index===0?'start':index===last?'end':'middle'}">${shortDate(weeks[index].start)}</text>`).join('');
+    const week = weeks[selected];
+    const projection = `${x(last-1)},${y(weeks[last-1].total)} ${x(last)},${y(forecast.total)}`;
+    const hitAreas = weeks.map((point,index) => {
+      const boundary = index===0?left:x(index)-dx/2;
+      const hitWidth = index===0||index===last?dx/2:dx;
+      return `<rect class="traffic-week-hit" data-traffic-week="${index}" x="${boundary}" y="${top}" width="${hitWidth}" height="${bottom-top}">
+        <title>${periodLabel(point)} · ${index===last?'Прогноз ':''}${number(point.total)} визитов</title></rect>`;
+    }).join('');
+    plot.innerHTML = `<svg class="compact-week-chart" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="traffic-trend-title">
+      ${ticks}<polygon class="compact-chart-area" points="${left},${bottom} ${points} ${x(last-1)},${bottom}"/>
+      <polyline class="compact-chart-fact" points="${points}"/><polyline class="compact-chart-projection" points="${projection}"/>
+      <line class="compact-chart-cursor" x1="${x(selected)}" x2="${x(selected)}" y1="${top}" y2="${bottom}"/>
+      <circle class="compact-chart-dot${selected===last?' projected':''}" cx="${x(selected)}" cy="${y(week.total)}" r="4"/>
+      ${labels}${hitAreas}</svg>`;
+    $('traffic-week').value = String(selected);
+    $('traffic-week').setAttribute('aria-valuetext',`${periodLabel(week)}, ${selected===last?'прогноз ':''}${number(week.total)} визитов`);
+    $('traffic-week-readout').innerHTML = `${periodLabel(week)} <strong>${selected===last?'≈ ':''}${number(week.total)}</strong> визитов${selected===last?' · прогноз':''}`;
+  }
   function trafficSummaryHTML(){
     const comparisons=report.traffic?.comparisons;
     if(!comparisons?.length)return '';
+    if (report.traffic.forecast) return '';
     const short=comparisons.find(c=>c.id==='four-weeks'),long=comparisons.find(c=>c.id==='twelve-weeks');
     const pieces=[];
     if(long)pieces.push(`Поисковый трафик за 12 недель: ${signedPercent(trafficPercent(long.before.total,long.after.total))}.`);
@@ -136,6 +240,7 @@
   function trafficHTML(){
     const traffic=report.traffic;
     if(!traffic?.weeks?.length)return '';
+    if (traffic.forecast) return novemberTrafficHTML(traffic);
     const selected=traffic.comparisons.find(c=>c.id===state.trafficPeriod)||traffic.comparisons[0];
     const period=p=>`${date(p.start).slice(0,5)}–${date(p.end).slice(0,5)}`;
     const controls=traffic.comparisons.length>1?`<div class="traffic-period-controls" role="group" aria-label="Период трафика">${traffic.comparisons.map(c=>`<button type="button" data-traffic-period="${esc(c.id)}" aria-pressed="${c.id===selected.id}">${esc(({'four-weeks':'4 недели','twelve-weeks':'12 недель'})[c.id]||c.label)}</button>`).join('')}</div>`:'';
@@ -148,6 +253,10 @@
   function renderTrafficChart(){
     const weeks=report.traffic?.weeks;
     if(!weeks?.length||!$('traffic-plot'))return;
+    if (report.traffic.forecast) {
+      renderNovemberTrafficChart(report.traffic);
+      return;
+    }
     const selected=Math.max(0,Math.min(weeks.length-1,state.trafficWeek??weeks.length-1));state.trafficWeek=selected;
     const visible=trafficSeries.filter(([key])=>state.trafficVisible.has(key)),width=window.matchMedia('(max-width:600px)').matches?600:960,height=260,left=52,right=18,top=20,bottom=42,plotWidth=width-left-right,plotHeight=height-top-bottom;
     const maximum=Math.max(20,...weeks.flatMap(w=>visible.map(([key])=>w[key]))),ceiling=Math.ceil(maximum/20)*20;
@@ -166,6 +275,7 @@
   }
   function tableHTML(){
     const archive=report.kind==='archive';
+    const compact=Boolean(view?.compact);
     const headers=Object.fromEntries(engines.map(e=>[e,archive?[...report.positions.headers[e],'Изменение']:view.timeline.dates.map(date)]));
     const directionRows=archive?rows:populationRows;
     const directions=[...new Set(directionRows.map(r=>r.direction).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
@@ -174,9 +284,12 @@
     const dirs=`<div class="filter-field"><label for="direction-filter">Направление</label><div class="select-wrap"><select id="direction-filter"><option value="">Все направления</option>${directions.map(d=>`<option value="${esc(d)}" ${d===state.filters.direction?'selected':''}>${esc(d)}</option>`).join('')}${rows.some(r=>!r.direction)?'<option value="__unmapped">Группа не найдена</option>':''}</select>${icon('chevron')}</div></div>`;
     const trends=archive?`<div class="filter-field"><label for="trend-filter">Динамика в любом поисковике</label><div class="select-wrap"><select id="trend-filter" ${!archive&&!view.comparable?'disabled title="Нет сопоставимого замера"':''}>${[['all',!archive&&!view.comparable?'Нет сопоставимого замера':'Все изменения'],['up','Рост'],['down','Снижение'],['same','Без изменений'],['new','Новые запросы']].map(([v,l])=>`<option value="${v}" ${v===state.filters.trend?'selected':''}>${l}</option>`).join('')}</select>${icon('chevron')}</div></div>`:'';
     const legend=`<div class="rank-legend" aria-label="Цвет позиций в поиске"><span class="legend-title">Позиции:</span><span><i class="legend-swatch rank-top3" aria-hidden="true"></i>1–3</span><span><i class="legend-swatch rank-top10" aria-hidden="true"></i>4–10</span><span><i class="legend-swatch rank-other" aria-hidden="true"></i>11+</span></div>`;
-    return `<section class="queries-card surface"><div class="section-heading"><h2>Позиции запросов</h2><p id="query-total">Запросов: ${rows.length}</p></div><div class="table-filters ${archive?'':'client-table-filters'}"><div class="filter-field search"><label for="query-search">Найти запрос</label><input id="query-search" type="search" placeholder="Например, лазерная эпиляция" value="${esc(state.filters.search)}"></div>${archive?'':monitoringControlsHTML()}${dirs}${trends}</div><div class="rank-tools"><div class="mobile-engine" role="group" aria-label="Поисковик в таблице">${engines.map(e=>`<button type="button" data-engine="${e}" aria-pressed="${state.engine===e}">${e==='yandex'?'Яндекс':'Google'}</button>`).join('')}</div>${legend}<button type="button" class="filter-reset" id="reset-filters" hidden>Сбросить фильтры</button></div><div class="table-scroll positions-scroll" id="positions-wrap" data-engine="${state.engine}" role="region" tabindex="0" aria-label="Позиции запросов"><table class="positions-table ${archive?'archive-positions':'client-timeline-positions'}"><caption class="sr-only">Позиции запросов за ${M.monthLabel(state.month).toLowerCase()}</caption><colgroup><col class="query-col">${engines.map(e=>headers[e].map(()=>`<col class="rank-col engine-${e}">`).join('')).join('')}</colgroup><thead><tr><th rowspan="2" scope="col" class="query-heading">Запрос</th>${engines.map(e=>`<th id="engine-${e}" colspan="${headers[e].length}" scope="colgroup" class="engine-${e} engine-title engine-start">${e==='yandex'?'Яндекс':'Google'}</th>`).join('')}</tr><tr>${columns}</tr></thead><tbody id="query-rows"></tbody></table></div><p id="query-empty" class="query-empty" hidden>Запросы не найдены. Измените поиск или сбросьте фильтры.</p><div class="table-footer"><span id="query-count" role="status" aria-live="polite"></span><button class="button-secondary" type="button" id="show-more">Показать ещё 25</button></div></section>`;
+    const monitoring=archive?'':monitoringControlsHTML();
+    const filtersClass=archive?'':compact?`november-table-filters${monitoring?' has-cohorts':''}`:'client-table-filters';
+    return `<section class="queries-card surface${compact?' november-queries':''}"><div class="section-heading"><h2>Позиции запросов</h2><p id="query-total">Запросов: ${rows.length}</p></div><div class="table-filters ${filtersClass}"><div class="filter-field search"><label for="query-search">Найти запрос</label><input id="query-search" type="search" placeholder="Например, лазерная эпиляция" value="${esc(state.filters.search)}"></div>${monitoring}${dirs}${trends}</div><div class="rank-tools"><div class="mobile-engine" role="group" aria-label="Поисковик в таблице">${engines.map(e=>`<button type="button" data-engine="${e}" aria-pressed="${state.engine===e}">${e==='yandex'?'Яндекс':'Google'}</button>`).join('')}</div>${legend}<button type="button" class="filter-reset" id="reset-filters" hidden>Сбросить фильтры</button></div><div class="table-scroll positions-scroll" id="positions-wrap" data-engine="${state.engine}" role="region" tabindex="0" aria-label="Позиции запросов"><table class="positions-table ${archive?'archive-positions':'client-timeline-positions'}"><caption class="sr-only">Позиции запросов за ${M.monthLabel(state.month).toLowerCase()}</caption><colgroup><col class="query-col">${engines.map(e=>headers[e].map(()=>`<col class="rank-col engine-${e}">`).join('')).join('')}</colgroup><thead><tr><th rowspan="2" scope="col" class="query-heading">Запрос</th>${engines.map(e=>`<th id="engine-${e}" colspan="${headers[e].length}" scope="colgroup" class="engine-${e} engine-title engine-start">${e==='yandex'?'Яндекс':'Google'}</th>`).join('')}</tr><tr>${columns}</tr></thead><tbody id="query-rows"></tbody></table></div><p id="query-empty" class="query-empty" hidden>Запросы не найдены. Измените поиск или сбросьте фильтры.</p><div class="table-footer"><span id="query-count" role="status" aria-live="polite"></span><button class="button-secondary" type="button" id="show-more">Показать ещё 25</button></div></section>`;
   }
   function rankHTML(value,cell,url){
+    if (view?.compact && value===undefined) return '<span class="rank-value rank-missing" aria-label="Нет замера">—</span>';
     const displayValue=cell?value:(Number.isInteger(value)?value:101),band=M.rankBand(displayValue);
     const content=cell?cellHTML(cell):number(displayValue);
     const html=`<span class="rank-value rank-${band}">${content}</span>`;
@@ -190,6 +303,12 @@
     const [label,short]=labels[c.kind];
     return `<span class="delta ${c.kind==='appeared'?'positive':c.kind==='lost'?'negative':'neutral'}" title="${label}"><span class="delta-full" aria-hidden="true">${label}</span><span class="delta-compact" aria-hidden="true">${short}</span><span class="sr-only">${label}</span></span>`;
   }
+  function currentRankDelta(change){
+    if (!['up','down'].includes(change.kind)) return '';
+    const improved = change.kind==='up';
+    const text = signedNumber(improved ? change.amount : -change.amount);
+    return `<span class="rank-current-delta ${improved?'positive':'negative'}"><span aria-hidden="true">${text}</span><span class="sr-only">${improved?'Рост':'Снижение'} на ${change.amount}</span></span>`;
+  }
   function renderQueries({resetScroll=false}={}){
     if(!$('query-rows'))return;
     const archive=report.kind==='archive',filtered=archive?M.filterRows(rows,state.filters):rows,visible=filtered.slice(0,state.limit);
@@ -199,7 +318,7 @@
       const cells=engines.map(e=>{
         const values=archive?[...r[e],r.changes[e].change]:r[e].history;
         const currentIndex=archive?values.length-2:2;
-        return values.map((v,i)=>`<td headers="${esc(qid)} engine-${e} rank-${e}-${i}" class="engine-${e} ${i===0?'engine-start':''} ${i===currentIndex-1?'period-before':''} ${i===currentIndex?'current':''}">${archive&&i===values.length-1?deltaHTML(v):archive?rankHTML(v.text,v):rankHTML(v,null,i===currentIndex?r.urls?.[e]:null)}</td>`).join('');
+        return values.map((v,i)=>`<td headers="${esc(qid)} engine-${e} rank-${e}-${i}" class="engine-${e} ${i===0?'engine-start':''} ${i===currentIndex-1?'period-before':''} ${i===currentIndex?'current':''}">${archive&&i===values.length-1?deltaHTML(v):archive?rankHTML(v.text,v):rankHTML(v,null,i===currentIndex?r.urls?.[e]:null)}${view?.compact&&i===currentIndex?currentRankDelta(r[e].change):''}</td>`).join('');
       }).join('');
       return `<tr>${query}${cells}</tr>`;
     }).join('');
@@ -217,6 +336,11 @@
       return `<div class="results-heading"><h2>${cellHTML(report.title)}</h2>${blocksHTML(report.intro,report.images.filter(i=>i.row<=split+1))}</div>${kpisHTML()}${chartsHTML()}<div class="archive-notes">${blocksHTML(report.afterMetrics,report.images.filter(i=>i.row>split+1&&i.row<report.positionsStartRow))}</div>${tableHTML()}${report.images.filter(i=>i.row>report.positionsStartRow).map(imageHTML).join('')}`;
     }
     refreshRankingView();
+    if (view?.compact) {
+      const context = `${date(view.timeline.dates[2])} · Топвизор · ${queryCount(view.rows.length)} · Сургут, смартфоны`;
+      return `<div class="november-results"><div class="results-heading november-heading"><h2>Результаты за ${M.monthLabel(state.month).toLowerCase()}</h2>
+        <p>${esc(context)}</p>${report.intro?.length?proseHTML(report.intro):''}</div>${trafficHTML()}${rankingPanelsHTML()}${tableHTML()}</div>`;
+    }
     const heading=`<div class="results-heading client-results-heading"><h2>Результаты за ${M.monthLabel(state.month).toLowerCase()}</h2>${report.intro?.length?proseHTML(report.intro):trafficSummaryHTML()}</div>`;
     if(!view)return heading+trafficHTML()+pendingHTML('results');
     return `${heading}${rankingPanelsHTML()}${trafficHTML()}${tableHTML()}`;
@@ -244,11 +368,12 @@
   }
   function render(){
     report=M.getReport(data,state.month);$('report-month').value=state.month;
-    if(renderedMonth!==state.month){$('panel-results').innerHTML=resultsHTML();$('panel-works').innerHTML=worksHTML();renderedMonth=state.month;renderTrafficChart();}
+    if(renderedMonth!==state.month){$('panel-results').innerHTML=resultsHTML();$('panel-works').innerHTML=worksHTML();renderedMonth=state.month;}
     for(const t of tabs){$('tab-'+t).setAttribute('aria-selected',String(t===state.tab));$('tab-'+t).tabIndex=t===state.tab?0:-1;$('panel-'+t).hidden=t!==state.tab;}
     $('work-count').textContent=report.works.length;$('work-count').hidden=!report.works.length;
     document.title=`Отчёт по продвижению сайта «Кожа» - ${M.monthLabel(state.month)}`;
     renderQueries();renderDetail();
+    if (state.tab==='results') renderTrafficChart();
   }
   function navigate(next,{replace=false,focus=false}={}){
     if(next.month&&next.month!==state.month){state.filters={search:'',direction:'',trend:'all'};state.limit=25;state.seriesId=null;state.cohort='all';state.trafficWeek=null;state.trafficPeriod=null;}

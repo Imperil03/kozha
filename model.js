@@ -152,7 +152,52 @@
     const scope=s=>s?{...s,rows:filterRankingPopulation(s.rows,filters)}:null;
     return rankingsView({...rankings,before:scope(rankings.before),after:scope(rankings.after)});
   }
+  function novemberRankingsView(report, rankings, filters) {
+    const current = {...rankings.after, rows:filterRankingPopulation(rankings.after.rows, filters)};
+    const initial = report.rankingHistory?.initial;
+    const previous = report.rankingHistory?.previous;
+    const history = [initial, previous].filter(Boolean);
+    const known = history.flatMap(snapshot => snapshot.rows.filter(row => ENGINES.some(engine => measured(row[engine]))));
+    const knownQueries = new Set(known.map(row => normalizeQuery(row.query)));
+    const historyIndex = [initial, previous].map(snapshot => new Map((snapshot?.rows ?? [])
+      .map(row => [normalizeQuery(row.query), row])));
+    const rows = current.rows.map(row => {
+      const query = normalizeQuery(row.query);
+      const positions = Object.fromEntries(ENGINES.map(engine => {
+        const earlier = historyIndex.map((index, column) => {
+          const position = index.get(query)?.[engine];
+          if (measured(position)) return position;
+          const hasSnapshot = column === 0 ? initial : previous;
+          return hasSnapshot && !knownQueries.has(query) ? 101 : undefined;
+        });
+        const priorPosition = earlier[1] === 101 ? null : earlier[1];
+        return [engine, {history:[...earlier, row[engine]], change:change(priorPosition, row[engine])}];
+      }));
+      return {...row, ...positions};
+    });
+    // Use the same counts as the published October report. New November
+    // keywords count outside the top 10 on earlier dates and join the current total.
+    const previousRows = filterRankingPopulation(previous?.rows ?? [], filters);
+    const stats = Object.fromEntries(ENGINES.map(engine => {
+      const oldMeasured = previousRows.filter(row => measured(row[engine]));
+      const measuredNow = rows.filter(row => measured(row[engine].history[2]));
+      const hasBaseline = oldMeasured.length > 0 || Boolean(previous &&
+        measuredNow.some(row => !knownQueries.has(normalizeQuery(row.query))));
+      const metrics = {measured:measuredNow.length, beforeDate:previous?.date ?? null, afterDate:current.date};
+      for (const top of [10, 3]) {
+        const inTop = rank => Number.isInteger(rank) && rank <= top;
+        const before = hasBaseline ? oldMeasured.filter(row => inTop(row[engine])).length : null;
+        const currentCount = measuredNow.filter(row => inTop(row[engine].history[2])).length;
+        metrics['top'+top] = {current:currentCount, before, delta:before === null ? null : currentCount - before};
+      }
+      return [engine, metrics];
+    }));
+    return {rows, compact:true, stats, timeline:{dates:[initial?.date ?? null, previous?.date ?? null, current.date]}};
+  }
   function clientTimelineView(report,rankings,filters={}) {
+    if (report.month === '2026-11' && rankings?.after) {
+      return novemberRankingsView(report, rankings, filters);
+    }
     const view=scopedRankingsView(rankings,filters);
     if(!view)return null;
     const snapshots=[report.rankingHistory?.initial,report.rankingHistory?.previous||report.rankings?.before||rankings.before,rankings.after];
@@ -282,8 +327,9 @@
   function validateTraffic(traffic){
     if(!traffic||['sourceLabel','metric','attribution'].some(k=>typeof traffic[k]!=='string'||!traffic[k].trim())||
       !validDate(traffic.observedFrom)||!validDate(traffic.observedTo)||!Array.isArray(traffic.weeks)||!traffic.weeks.length||!Array.isArray(traffic.comparisons)||!traffic.comparisons.length)throw Error('Некорректные данные трафика.');
+    const keys=traffic.forecast?['total']:['total','google','yandex','other'];
     const values=v=>{
-      if(['total','google','yandex','other'].some(k=>!Number.isSafeInteger(v[k])||v[k]<0)||v.total!==v.google+v.yandex+v.other)throw Error('Не сходится состав поискового трафика.');
+      if(keys.some(k=>!Number.isSafeInteger(v[k])||v[k]<0)||(keys.length>1&&v.total!==v.google+v.yandex+v.other))throw Error('Не сходится состав поискового трафика.');
     };
     let previous=null;
     for(const week of traffic.weeks){
@@ -301,10 +347,41 @@
         values(period);
         const weeks=traffic.weeks.filter(w=>w.start>=period.start&&w.end<=period.end),days=(Date.parse(period.end)-Date.parse(period.start))/DAY+1;
         if(!weeks.length||days!==weeks.length*7||weeks[0].start!==period.start||weeks.at(-1).end!==period.end)throw Error('Период сравнения не покрыт полными неделями.');
-        for(const key of ['total','google','yandex','other'])if(weeks.reduce((sum,w)=>sum+w[key],0)!==period[key])throw Error('Суммы периода не совпадают с недельными данными.');
+        for(const key of keys)if(weeks.reduce((sum,w)=>sum+w[key],0)!==period[key])throw Error('Суммы периода не совпадают с недельными данными.');
         durations.push(days);
       }
       if(durations[0]!==durations[1]||Date.parse(comparison.after.start)-Date.parse(comparison.before.end)!==DAY)throw Error('Несопоставимые периоды трафика.');
+    }
+    if(traffic.forecast) validateTrafficForecast(traffic);
+  }
+  function forecastTraffic(traffic) {
+    const forecast = traffic.forecast;
+    const weekEnd = new Date(Date.parse(forecast.week.start) + 6*DAY).toISOString().slice(0, 10);
+    const weekExtra = forecast.days.filter(day => day.date <= weekEnd).reduce((sum, day) => sum + day.total, 0);
+    const monthExtra = forecast.days.reduce((sum, day) => sum + day.total, 0);
+    return {week:{start:forecast.week.start, end:weekEnd, total:forecast.week.total + weekExtra, extra:weekExtra},
+      month:{end:forecast.days.at(-1).date, total:forecast.month.total + monthExtra, extra:monthExtra}};
+  }
+  function validateTrafficForecast(traffic) {
+    const {week, month, previousMonth, days, partialDay} = traffic.forecast;
+    const validTotal = item => Number.isSafeInteger(item?.total) && item.total >= 0;
+    const validPeriod = item => validTotal(item) && validDate(item.start) && validDate(item.end) && item.start <= item.end;
+    if (![week,month,previousMonth].every(validPeriod) || !Array.isArray(days) || !days.length ||
+        !days.every(day => validDate(day?.date) && validTotal(day))) throw Error('Некорректный прогноз поискового трафика.');
+    const startsMonth = item => item.start.endsWith('-01');
+    const endsMonth = value => new Date(Date.parse(value)+DAY).getUTCDate() === 1;
+    const firstForecast = Date.parse(days[0].date);
+    const weekEnd = Date.parse(week.start) + 6*DAY;
+    if (Date.parse(week.start)-Date.parse(traffic.observedTo)!==DAY || week.end!==month.end ||
+        Date.parse(week.end)>=weekEnd || week.start<month.start || week.total>month.total ||
+        !startsMonth(month) || !startsMonth(previousMonth) || !endsMonth(previousMonth.end) ||
+        previousMonth.start.slice(0,7)!==previousMonth.end.slice(0,7) ||
+        Date.parse(month.start)-Date.parse(previousMonth.end)!==DAY ||
+        firstForecast-Date.parse(month.end)!==DAY ||
+        days.some((day, i) => Date.parse(day.date)!==firstForecast+i*DAY || day.date.slice(0,7)!==month.start.slice(0,7)) ||
+        Date.parse(days.at(-1).date)<weekEnd || !endsMonth(days.at(-1).date) ||
+        !validTotal(partialDay) || partialDay.date!==days[0].date || partialDay.total>days[0].total) {
+      throw Error('Даты прогноза не согласованы с фактическими визитами.');
     }
   }
   function validateData(data) {
@@ -367,5 +444,5 @@
     if(!months.has(data.project.defaultMonth)) throw Error('Нет текущего месяца.');
     return true;
   }
-  return {ENGINES,validMonth,monthLabel,safeHref,getReport,defaultMonth,readRoute,workDetailsEnabled,sliceCell,proseBlocks,change,rankingsView,scopedRankingsView,clientTimelineView,selectRankingSeries,rankingSeriesOptions,filterRankingPopulation,archiveRows,filterRows,validateData,comparableSnapshots,comparableEngine,rankBand,groupIndex,validateSnapshot,validateTraffic,ownRankingUrl};
+  return {ENGINES,validMonth,monthLabel,safeHref,getReport,defaultMonth,readRoute,workDetailsEnabled,sliceCell,proseBlocks,change,rankingsView,scopedRankingsView,clientTimelineView,selectRankingSeries,rankingSeriesOptions,filterRankingPopulation,archiveRows,filterRows,validateData,comparableSnapshots,comparableEngine,rankBand,groupIndex,validateSnapshot,validateTraffic,forecastTraffic,ownRankingUrl};
 });

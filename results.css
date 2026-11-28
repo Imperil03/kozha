@@ -263,3 +263,117 @@
   .client-comparison-charts .rank-bar{width:27px}
   .queries-card .positions-table.client-timeline-positions .query-col{width:43%}
 }
+
+/* November results. Keep the report's typography and use color for the data. */
+.november-results {
+  --positive: #08746e;
+  --traffic-line: #187b72;
+  --traffic-area: #e6f3ef;
+  --traffic-forecast: #765b9d;
+}
+.november-heading { padding: 30px 0 17px; }
+.november-heading > p { margin-top: 6px; font-size: 14px; color: var(--muted); }
+.november-traffic, .november-kpis .engine-kpi-card { padding: 22px 25px; }
+.november-traffic { margin-bottom: 16px; }
+.compact-traffic-heading, .compact-chart-heading, .compact-kpi-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.compact-traffic-heading h3 { font-size: 21px; line-height: 1.35; }
+.november-traffic .traffic-period-controls {
+  background: #f5f6fa;
+  border-radius: 8px;
+  padding: 3px;
+  gap: 2px;
+}
+.november-traffic .traffic-period-controls button {
+  min-height: 39px;
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+}
+.november-traffic .traffic-period-controls button:hover { background: var(--accent-soft); }
+.november-traffic .traffic-period-controls button[aria-pressed=true] {
+  color: #4b459e;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(23 32 57 / 9%);
+}
+.compact-traffic-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; margin: 9px 0 16px; }
+.compact-traffic-estimate { border-inline-start: 1px solid var(--line); padding-inline-start: 24px; }
+.compact-traffic-label, .compact-traffic-fact { font-size: 13px; color: var(--muted); line-height: 1.55; }
+.compact-traffic-values { display: flex; align-items: baseline; gap: 5px 10px; flex-wrap: wrap; line-height: 1.4; }
+.compact-traffic-values > span:first-child { font-size: 22px; color: var(--muted); }
+.compact-traffic-values > strong { font-size: 34px; font-weight: 650; letter-spacing: -.025em; }
+.compact-traffic-estimate strong { color: var(--traffic-forecast); }
+.compact-traffic-values > span:not(:first-child):not(.kpi-delta) { color: var(--muted); font-size: 13px; }
+.compact-month-comparison { margin-inline-start: 3px; }
+.compact-traffic-values svg { width: 16px; height: 16px; align-self: center; color: var(--muted); }
+.compact-traffic-history { border-top: 1px solid var(--line); padding-top: 12px; }
+.compact-chart-heading h4 { margin: 0; line-height: 1.5; font-size: 14px; }
+.compact-chart-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 12px; }
+.compact-chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.compact-chart-legend i { width: 18px; border-top: 2px solid var(--traffic-line); }
+.compact-chart-legend .forecast-key { border-top: 2px dashed var(--traffic-forecast); }
+.compact-week-chart { width: 100%; height: auto; margin: 9px 0 0; }
+.compact-week-chart text { stroke: none; fill: var(--muted); font: 12px Montserrat, Arial, sans-serif; }
+.compact-chart-grid { stroke: var(--line); stroke-width: 1; }
+.compact-chart-area { fill: var(--traffic-area); stroke: none; }
+.compact-chart-fact, .compact-chart-projection { fill: none; stroke-width: 2.25; vector-effect: non-scaling-stroke; }
+.compact-chart-fact { stroke: var(--traffic-line); }
+.compact-chart-projection { stroke: var(--traffic-forecast); stroke-dasharray: 4 4; }
+.compact-chart-dot { fill: var(--traffic-line); stroke: white; stroke-width: 1.5; }
+.compact-chart-dot.projected { fill: var(--traffic-forecast); }
+.compact-chart-cursor { stroke: #9da9b8; stroke-width: 1; stroke-dasharray: 3 4; }
+.compact-chart-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.compact-chart-footer strong { color: var(--ink); }
+.compact-week-picker { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.compact-week-picker input { width: 115px; min-height: 32px; margin: 0; accent-color: var(--traffic-line); }
+.compact-traffic-source { font-size: 12px; color: var(--muted); line-height: 1.55; margin-top: 5px; }
+.november-kpis { gap: 16px; margin-bottom: 16px; }
+.november-kpis .engine-kpi-card .searcher-name { font-size: 20px; margin: 0; }
+.compact-kpi-heading { margin-bottom: 11px; }
+.compact-kpi-heading p { font-size: 12px; color: var(--muted); }
+.november-kpis .engine-kpi-metrics { gap: 16px; }
+.november-kpis .engine-kpi-metric + .engine-kpi-metric { padding-inline-start: 16px; }
+.november-kpis .engine-kpi-metric h4 { font-size: 14px; font-weight: 650; margin: 0 0 4px; }
+.compact-kpi-values { display: flex; align-items: flex-end; gap: 4px 8px; flex-wrap: wrap; line-height: 1.2; }
+.kpi-observation time { display: block; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.kpi-prior-number { color: var(--muted); font-size: 23px; }
+.kpi-current-number { font-size: 30px; font-weight: 700; }
+.kpi-delta { padding: 3px 6px; background: #eff2f8; border-radius: 4px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.kpi-delta.positive { background: var(--positive-soft); }
+.kpi-delta.negative { background: var(--negative-soft); }
+.november-kpis .kpi-count { font-size: 12px; margin: 5px 0 0; }
+.queries-card.november-queries .table-filters.november-table-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.queries-card.november-queries .table-filters.november-table-filters.has-cohorts { grid-template-columns: 1.1fr 1fr 1fr; }
+.queries-card.november-queries .filter-field { min-width: 0; }
+.queries-card.november-queries .engine-title.engine-yandex { color: var(--searcher-yandex, #bd2f1b); }
+.queries-card.november-queries .engine-title.engine-google { color: var(--searcher-google, #1b5fbc); }
+.rank-current-delta { display: inline-block; font-size: 11px; font-weight: 600; margin-inline-start: 4px; line-height: 1.2; white-space: nowrap; }
+@media (max-width: 600px) {
+  .november-heading { padding-top: 23px; }
+  .november-heading > p { font-size: 12px; }
+  .november-traffic, .november-kpis .engine-kpi-card { padding: 16px; }
+  .compact-traffic-metrics { grid-template-columns: 1fr; gap: 10px; }
+  .compact-traffic-estimate { border-inline-start: 0; padding-inline-start: 0; }
+  .compact-traffic-values > strong { font-size: 28px; }
+  .compact-traffic-fact { font-size: 12px; }
+  .compact-week-chart text { font-size: 11px; }
+  .queries-card.november-queries .table-filters.november-table-filters,
+  .queries-card.november-queries .table-filters.november-table-filters.has-cohorts { grid-template-columns: 1fr; gap: 12px; }
+  .rank-current-delta { display: block; margin: 0 auto; }
+}
