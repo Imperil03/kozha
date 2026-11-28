@@ -38,6 +38,18 @@
     const url=M.safeHref(img.path);
     return url?`<figure class="archive-image"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer"><img src="${esc(url)}" width="${esc(img.width)}" height="${esc(img.height)}" alt="${esc(img.alt)}" loading="lazy"></a></figure>`:'';
   }
+  function beforeAfterHTML(images){
+    const previews=images.map((img,index)=>{
+      const label=index===0?'До':'После';
+      return `<figure>
+        <figcaption>${label}</figcaption>
+        <button type="button" class="snapshot-open" data-snapshot="${label}" aria-label="Увеличить снимок «${label}». ${esc(img.alt)}">
+          <img src="${esc(M.safeHref(img.path))}" width="${esc(img.width)}" height="${esc(img.height)}" alt="${esc(img.alt)}" decoding="async">
+        </button>
+      </figure>`;
+    }).join('');
+    return `<section class="detail-section snapshot-comparison"><h3>До и после</h3><div class="comparison-grid snapshot-pair">${previews}</div></section>`;
+  }
   function blocksHTML(blocks,images=[]){
     const items=[...blocks.map(b=>({row:b.row,cells:b.cells})),...images.map(i=>({row:i.row,image:i}))].sort((a,b)=>a.row-b.row);
     let cells=[],html='';
@@ -61,7 +73,7 @@
     return html+proseHTML(text);
   }
   let report=null,view=null,rows=[],rankingPair=null,populationRows=[],renderedMonth=null,lastOpener=null,currentDetail=null;
-  const dialog=$('detail-dialog');
+  const dialog=$('detail-dialog'),snapshotDialog=$('snapshot-dialog');
   function pendingHTML(kind){
     const label=M.monthLabel(state.month).toLowerCase();
     const results=kind==='results';
@@ -357,6 +369,7 @@
   }
   function renderDetail(){
     const work=state.tab==='works'&&M.workDetailsEnabled(report)?report.works.find(w=>w.id===state.detail):null;
+    if(snapshotDialog.open&&currentDetail!==work?.id)snapshotDialog.close();
     if(!work){
       if(dialog.open){dialog.close();document.body.classList.remove('dialog-open');if(lastOpener?.isConnected)lastOpener.focus({preventScroll:true});else $('tab-'+state.tab).focus({preventScroll:true});}
       currentDetail=null;return;
@@ -365,7 +378,11 @@
     dialog.dataset.reportView='works';
     $('detail-title').textContent=work.title.text;$('detail-meta').hidden=true;
     const sections=work.details||[['Что сделали',work.description],['Для чего это нужно',work.why],['Материалы',work.attachment]].filter(([,c])=>c.text).map(([title,c])=>({title:{text:title},content:[c]}));
-    $('detail-body').innerHTML=`<div class="actual-result">${sections.map((section,i)=>`<section class="detail-section"><h3>${cellHTML(section.title)}</h3>${detailContentHTML([...section.content,...(work.details&&i===sections.length-1&&work.attachment.text?[work.attachment]:[])])}</section>`).join('')}${(work.evidence||[]).map(imageHTML).join('')}</div>`;
+    const sectionContent=sections.map((section,i)=>`<section class="detail-section"><h3>${cellHTML(section.title)}</h3>${detailContentHTML([...section.content,...(work.details&&i===sections.length-1&&work.attachment.text?[work.attachment]:[])])}</section>`).join('');
+    const content=work.beforeAfter
+      ? beforeAfterHTML(work.evidence)+sectionContent
+      : sectionContent+(work.evidence||[]).map(imageHTML).join('');
+    $('detail-body').innerHTML=`<div class="actual-result">${content}</div>`;
     if(!dialog.open){dialog.showModal();document.body.classList.add('dialog-open');}
     $('detail-body').scrollTop=0;$('close-detail').focus({preventScroll:true});currentDetail=work.id;
   }
@@ -423,6 +440,17 @@
     state.limit=25;if(report.kind==='archive'||e.target.id==='trend-filter')renderQueries({resetScroll:true});else updateRankingPopulation();
   });
   $('close-detail').addEventListener('click',()=>navigate({detail:null}));
+  $('detail-body').addEventListener('click',event=>{
+    const button=event.target.closest('.snapshot-open');
+    if(!button)return;
+    const original=button.querySelector('img');
+    const image=$('snapshot-image');
+    image.src=original.currentSrc||original.src;
+    image.alt=original.alt;
+    $('snapshot-title').textContent=button.dataset.snapshot;
+    snapshotDialog.showModal();
+    snapshotDialog.scrollTop=0;
+  });
   dialog.addEventListener('cancel',e=>{e.preventDefault();navigate({detail:null});});
   dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)navigate({detail:null});}});
   const restore=()=>{const next=M.readRoute(data,location.href);if(next.month!==state.month){state.filters={search:'',direction:'',trend:'all'};state.limit=25;state.seriesId=null;state.cohort='all';state.trafficWeek=null;state.trafficPeriod=null;}Object.assign(state,next);render();};

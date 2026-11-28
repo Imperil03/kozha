@@ -458,7 +458,12 @@
             section.content.forEach(validateDetailBlock);
           }
         }
-        (work.evidence||[]).forEach(validateImage);
+        const evidence=work.evidence||[];
+        evidence.forEach(validateImage);
+        if(work.beforeAfter!==undefined&&typeof work.beforeAfter!=='boolean')throw Error('Некорректная настройка сравнения.');
+        if(work.beforeAfter&&(evidence.length!==2||evidence.some(i=>typeof i.alt!=='string'||!i.alt.trim()))) {
+          throw Error('Для сравнения нужны два снимка с описаниями.');
+        }
       }
       if(report.kind==='archive') {
         if(report.source?.type!=='google-sheets'||!report.positions?.rows?.length) throw Error('Неполный архив.');

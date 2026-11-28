@@ -10,10 +10,10 @@
   <link rel="preload" href="assets/fonts/Montserrat-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css?v=631f88daee0b">
   <link rel="stylesheet" href="results.css?v=1108e1eb5b51">
-  <link rel="stylesheet" href="archive.css?v=88a2c17516ca">
-  <script src="report-data.js?v=f36440abf6bf" defer></script>
-  <script src="model.js?v=f0f1563d8316" defer></script>
-  <script src="app.js?v=39c513dad3c1" defer></script>
+  <link rel="stylesheet" href="archive.css?v=a5cd09f9feb0">
+  <script src="report-data.js?v=b763550fef8f" defer></script>
+  <script src="model.js?v=2ae3f66ac47c" defer></script>
+  <script src="app.js?v=3e200371dbab" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#report-content">К содержанию отчёта</a>
@@ -38,6 +38,13 @@
   <dialog id="detail-dialog" class="detail-dialog" aria-labelledby="detail-title">
     <div class="drawer-header"><div><h2 id="detail-title"></h2><p id="detail-meta"></p></div><button type="button" id="close-detail" class="icon-button" aria-label="Закрыть подробности" autofocus><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <div id="detail-body" class="drawer-body"></div>
+  </dialog>
+  <dialog id="snapshot-dialog" class="snapshot-dialog" aria-labelledby="snapshot-title">
+    <header class="snapshot-header">
+      <h2 id="snapshot-title"></h2>
+      <form method="dialog"><button class="icon-button" aria-label="Закрыть снимок" autofocus><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+    </header>
+    <img id="snapshot-image" alt="">
   </dialog>
   <p id="announcement" class="sr-only" role="status" aria-live="polite"></p>
 </body>
