@@ -38,9 +38,9 @@
     const url=M.safeHref(img.path);
     return url?`<figure class="archive-image"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer"><img src="${esc(url)}" width="${esc(img.width)}" height="${esc(img.height)}" alt="${esc(img.alt)}" loading="lazy"></a></figure>`:'';
   }
-  function snapshotButton(img,title,phase=''){
+  function snapshotButton(img,title,phase='',description=img.alt){
     const action=phase?`Увеличить снимок «${phase}». `:'Увеличить снимок. ';
-    return `<button type="button" class="snapshot-open" data-snapshot="${esc(title)}" aria-label="${esc(action+img.alt)}">
+    return `<button type="button" class="snapshot-open" data-snapshot="${esc(title)}" aria-label="${esc(action+description)}">
         <img src="${esc(M.safeHref(img.path))}" width="${esc(img.width)}" height="${esc(img.height)}" alt="${esc(img.alt)}" decoding="async">
       </button>`;
   }
@@ -48,6 +48,7 @@
     const previews=images.map((img,index)=>{
       const label=index===0?'До':'После';
       if(sectionTitle===null)return `<figure><figcaption>${label}</figcaption>${snapshotButton(img,label,label)}</figure>`;
+      if(img.alt===label)return `<figure><figcaption class="snapshot-phase">${label}</figcaption>${snapshotButton(img,label,label,sectionTitle)}</figure>`;
       return `<figure><span class="snapshot-phase">${label}</span>
         ${snapshotButton(img,sectionTitle?sectionTitle+' — '+label.toLowerCase():label,label)}
         <figcaption>${esc(img.alt)}</figcaption></figure>`;
