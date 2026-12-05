@@ -1,6 +1,6 @@
 {
   "files": {
-    "index.html": "da46f95b435ba952780857b65fb9bab5f5e6c2f98dcf58a01be8f2c2679aa659",
+    "index.html": "a193b5fce7df858fe868e793486cabac4dca1c3d26b00a2df1b21178f9610941",
     "styles.css": "631f88daee0bd2bc54047003d8930cb554ab8551ec251c1a02b93bb1f3107122",
     "results.css": "1108e1eb5b5174f26040baaf949fdcb566848b6c37b3c762176e520786d27d50",
     "archive.css": "974b969fd808e4d21c266f46664439277950511ac78203c6faa002735a04e114",
@@ -29,10 +29,12 @@
     "evidence/portfolio-20261205-after-mobile.jpg": "15534d92be6bf288e09c676faf22dd097de1007d69909b7ccb843dccf4f95e14",
     "evidence/problem-directory-before-20261205.jpg": "2aae5ada3b4d621c623b3297fd5dd856218e393a0280b051eb1e0bb14b50eb33",
     "evidence/problem-directory-after-20261205.jpg": "5f288ba9e65ccb202e81e36f24f3fce01446d2a83f0607253af44a0405b0ac35",
+    "evidence/problem-menu-before-20261205.jpg": "d3d36d4fa151076f15b44a1efff4b9912f22a7e75d93ffe6b726cdb6e99e1310",
+    "evidence/problem-menu-after-20261205.jpg": "f40f8628d0d70d04e4d7a5198371e54193738970f01cb3e8d862f0be1c8a53da",
     "evidence/kozha-seo-audit-2026-10-16.xlsx": "3374109c1d2098084589d4501f86e14ae457b2f87f10662001f039854051406d",
     "evidence/kozha-mobile-performance-2026-10-16.xlsx": "e2093fd59c6db474607e3f1865af2da615412cbf114f1ce70d0032f0041b091a",
     "evidence/kozha-seo-page-priorities-2026-10-17.xlsx": "374ad6d0453d8f8772ff143b459a78e26c3a2d249184c6243e75536246745da2",
-    "report-data.js": "9e73dc326e4de6db512a9949a22e8d5b0621c7f4385f7246ea74786e18aab9ad",
+    "report-data.js": "a224a6920c08b3ab29cb70b5d29df878be6f696974457d786a78c1f652d47450",
     ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }
 }
