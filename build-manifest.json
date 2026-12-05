@@ -1,11 +1,11 @@
 {
   "files": {
-    "index.html": "b6facf18f23b230a25f603853e15507e8de07139c2545a50e4e3aeb91f360465",
+    "index.html": "b6d995faa80699ede2ecf11081689b5ca46f568ef0bacc8b76b73a215f278848",
     "styles.css": "631f88daee0bd2bc54047003d8930cb554ab8551ec251c1a02b93bb1f3107122",
     "results.css": "1108e1eb5b5174f26040baaf949fdcb566848b6c37b3c762176e520786d27d50",
-    "archive.css": "974b969fd808e4d21c266f46664439277950511ac78203c6faa002735a04e114",
-    "model.js": "fe5d494ad2dad34b33bd32b81e91fbac2d1be5348b6ad0eed1250d8f5bfb3b95",
-    "app.js": "33e648fbade50a4320bbc79fb8b677541e79d39bb9123f2c953609a57f9a463d",
+    "archive.css": "67325cc6f19cc5849795e0bba7cd2e16eba83593104e14b0210f34ad209bbad1",
+    "model.js": "8b546d337e3ea04cd3e4f326ed55cc3a4931944ce3602569af85024df1407496",
+    "app.js": "90a6375ac45b085fc625f169ce5230f68cf48a46b0f578995cb27e74bf57a2b2",
     "assets/fonts/Montserrat-Regular.woff2": "133eee529400866a00fdd329c3b253d6c4a4e8c87c40ab502394e4f8cbd4789f",
     "assets/fonts/Montserrat-Medium.woff2": "535beca8eb5df516ef813a1b8b716925345dd079b7aa10bc83f8794d65e1e7f3",
     "assets/fonts/Montserrat-SemiBold.woff2": "defb5292312d3eb578c0eea6f795f3f0f79fa76d67a5c4a774c1d8e5517a49b2",
@@ -24,6 +24,13 @@
     "evidence/price-page-before-20261110.jpg": "b7a77fee99dd910cb105de5d24867ac8c4ac3d89d886ecda0b18a2d78bb3c622",
     "evidence/price-page-after-20261128.jpg": "a889e7bc0b788a54a76cd5af5b7061dc9b593dc255225116a53ed4502d46f99f",
     "evidence/home-hero-preview-2026-11.png": "660a38b2f024b68f60c0c3111c4168f55592f8ec5e1b9eeed03604f3847f2475",
+    "evidence/home-hero-before-20261111.png": "1e318062a9b966ed3376de71fddd3336a2e2aff99b39381a085e07233269bd0e",
+    "evidence/home-hero-after-20261205.jpg": "6ca37fa112886ef3320c9242d54f6d5d85190a8d2ae698beff3483c3bf9c9e56",
+    "evidence/blog-december-list-20261205.jpg": "e039801a21805ee61bd5129ceffa3b7f551f0fe3cd71060efd59d58fa4bacaaa",
+    "evidence/blog-december-article-20261205.jpg": "7aa3e9739475478fc54865cca284c2f73d398e055ed8554913f6f4eacf6be6b0",
+    "evidence/milia-first-screen-20261205.jpg": "29db64f46d966076d642ae1dd77225a7977492930c94ef320faadb60bdf2a95a",
+    "evidence/epilation-calculator-selection-20261205.jpg": "bf77a2c44a797d0c165dac1854391141d4d2909de32f7895d505a58bf16b6eed",
+    "evidence/epilation-calculator-bundle-20261205.jpg": "82a2b0243af99e6f51a38279200a21e257a243dae6aa0f0120252bc4254cab65",
     "evidence/portfolio-20261205-before-desktop.jpg": "12046eb83a455ffadd7fc8acd02b3040213a30df7ae7b9323e647edc2cbadb21",
     "evidence/portfolio-20261205-after-desktop.jpg": "fe4b4ca76c33393cb722a14713ef3221c0894a2c63b92643fb61ec04cbcb560e",
     "evidence/portfolio-20261205-after-mobile.jpg": "15534d92be6bf288e09c676faf22dd097de1007d69909b7ccb843dccf4f95e14",
@@ -34,7 +41,7 @@
     "evidence/kozha-seo-audit-2026-10-16.xlsx": "3374109c1d2098084589d4501f86e14ae457b2f87f10662001f039854051406d",
     "evidence/kozha-mobile-performance-2026-10-16.xlsx": "e2093fd59c6db474607e3f1865af2da615412cbf114f1ce70d0032f0041b091a",
     "evidence/kozha-seo-page-priorities-2026-10-17.xlsx": "374ad6d0453d8f8772ff143b459a78e26c3a2d249184c6243e75536246745da2",
-    "report-data.js": "f9d4514a04156de2ca09d5593059e272a8fda17a2d4335105b581cd92ee7c773",
+    "report-data.js": "4c3c1fae63781f1fb470a4ede0225de7c998ef81f187c690373887a531eb38ce",
     ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }
 }

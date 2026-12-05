@@ -287,6 +287,20 @@
   function validateImage(i){
     if(!i||typeof i.path!=='string'||!safeHref(i.path)||!Number.isFinite(i.width)||!Number.isFinite(i.height)||i.width<=0||i.height<=0)throw Error('Некорректное изображение.');
   }
+  function validateEvidence(owner,inline=false){
+    const images=owner.evidence??[];
+    if(!Array.isArray(images))throw Error('Некорректный список изображений.');
+    for(const img of images){
+      validateImage(img);
+      if(inline&&(!/^evidence\/[\w.-]+\.(png|jpe?g|webp)$/i.test(img.path)||typeof img.alt!=='string'||!img.alt.trim())) {
+        throw Error('Для снимка в описании нужны файл изображения и подпись.');
+      }
+    }
+    if(owner.beforeAfter!==undefined&&typeof owner.beforeAfter!=='boolean')throw Error('Некорректная настройка сравнения.');
+    if(owner.beforeAfter&&(images.length<2||images.slice(0,2).some(i=>typeof i.alt!=='string'||!i.alt.trim()))) {
+      throw Error('Для сравнения нужны два снимка с описаниями.');
+    }
+  }
   function validateDetailBlock(block){
     if(block?.table===undefined){validateCell(block);return;}
     const t=block.table;
@@ -454,16 +468,12 @@
           if(!Array.isArray(work.details)||!work.details.length)throw Error('Некорректные разделы описания работы.');
           for(const section of work.details){
             validateCell(section?.title);
-            if(!Array.isArray(section.content)||!section.content.length)throw Error('Нет содержимого раздела работы.');
+            validateEvidence(section,true);
+            if(!Array.isArray(section.content)||(!section.content.length&&!section.evidence?.length))throw Error('Нет содержимого раздела работы.');
             section.content.forEach(validateDetailBlock);
           }
         }
-        const evidence=work.evidence||[];
-        evidence.forEach(validateImage);
-        if(work.beforeAfter!==undefined&&typeof work.beforeAfter!=='boolean')throw Error('Некорректная настройка сравнения.');
-        if(work.beforeAfter&&(evidence.length<2||evidence.slice(0,2).some(i=>typeof i.alt!=='string'||!i.alt.trim()))) {
-          throw Error('Для сравнения нужны два снимка с описаниями.');
-        }
+        validateEvidence(work);
       }
       if(report.kind==='archive') {
         if(report.source?.type!=='google-sheets'||!report.positions?.rows?.length) throw Error('Неполный архив.');

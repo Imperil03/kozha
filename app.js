@@ -38,17 +38,30 @@
     const url=M.safeHref(img.path);
     return url?`<figure class="archive-image"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer"><img src="${esc(url)}" width="${esc(img.width)}" height="${esc(img.height)}" alt="${esc(img.alt)}" loading="lazy"></a></figure>`:'';
   }
-  function beforeAfterHTML(images){
+  function snapshotButton(img,title,phase=''){
+    const action=phase?`Увеличить снимок «${phase}». `:'Увеличить снимок. ';
+    return `<button type="button" class="snapshot-open" data-snapshot="${esc(title)}" aria-label="${esc(action+img.alt)}">
+        <img src="${esc(M.safeHref(img.path))}" width="${esc(img.width)}" height="${esc(img.height)}" alt="${esc(img.alt)}" decoding="async">
+      </button>`;
+  }
+  function snapshotPairHTML(images,sectionTitle=null){
     const previews=images.map((img,index)=>{
       const label=index===0?'До':'После';
-      return `<figure>
-        <figcaption>${label}</figcaption>
-        <button type="button" class="snapshot-open" data-snapshot="${label}" aria-label="Увеличить снимок «${label}». ${esc(img.alt)}">
-          <img src="${esc(M.safeHref(img.path))}" width="${esc(img.width)}" height="${esc(img.height)}" alt="${esc(img.alt)}" decoding="async">
-        </button>
-      </figure>`;
+      if(sectionTitle===null)return `<figure><figcaption>${label}</figcaption>${snapshotButton(img,label,label)}</figure>`;
+      return `<figure><span class="snapshot-phase">${label}</span>
+        ${snapshotButton(img,sectionTitle?sectionTitle+' — '+label.toLowerCase():label,label)}
+        <figcaption>${esc(img.alt)}</figcaption></figure>`;
     }).join('');
-    return `<section class="detail-section snapshot-comparison"><h3>До и после</h3><div class="comparison-grid snapshot-pair">${previews}</div></section>`;
+    const ratio=sectionTitle!==null?` style="--snapshot-ratio:${images[0].width} / ${images[0].height}"`:'';
+    return `<div class="comparison-grid snapshot-pair"${ratio}>${previews}</div>`;
+  }
+  function sectionEvidenceHTML(section){
+    const images=section.evidence||[];
+    if(!images.length)return '';
+    const comparison=section.beforeAfter?snapshotPairHTML(images.slice(0,2),section.title.text):'';
+    const singles=section.beforeAfter?images.slice(2):images;
+    return `<div class="section-snapshots">${comparison}${singles.map(img=>
+      `<figure>${snapshotButton(img,img.alt)}<figcaption>${esc(img.alt)}</figcaption></figure>`).join('')}</div>`;
   }
   function blocksHTML(blocks,images=[]){
     const items=[...blocks.map(b=>({row:b.row,cells:b.cells})),...images.map(i=>({row:i.row,image:i}))].sort((a,b)=>a.row-b.row);
@@ -378,9 +391,15 @@
     dialog.dataset.reportView='works';
     $('detail-title').textContent=work.title.text;$('detail-meta').hidden=true;
     const sections=work.details||[['Что сделали',work.description],['Для чего это нужно',work.why],['Материалы',work.attachment]].filter(([,c])=>c.text).map(([title,c])=>({title:{text:title},content:[c]}));
-    const sectionContent=sections.map((section,i)=>`<section class="detail-section"><h3>${cellHTML(section.title)}</h3>${detailContentHTML([...section.content,...(work.details&&i===sections.length-1&&work.attachment.text?[work.attachment]:[])])}</section>`).join('');
+    const sectionContent=sections.map((section,i)=>{
+      const attachment=work.details&&i===sections.length-1&&work.attachment.text?work.attachment:null;
+      const snapshots=sectionEvidenceHTML(section);
+      const content=attachment&&!snapshots?[...section.content,attachment]:section.content;
+      return `<section class="detail-section"><h3>${cellHTML(section.title)}</h3>${detailContentHTML(content)}${snapshots}${attachment&&snapshots?proseHTML([attachment]):''}</section>`;
+    }).join('');
     const pictures=work.evidence||[];
-    const comparison=work.beforeAfter?beforeAfterHTML(pictures.slice(0,2)):'';
+    const comparison=work.beforeAfter
+      ?`<section class="detail-section snapshot-comparison"><h3>До и после</h3>${snapshotPairHTML(pictures.slice(0,2))}</section>`:'';
     const otherPictures=work.beforeAfter?pictures.slice(2):pictures;
     $('detail-body').innerHTML=`<div class="actual-result">${comparison}${sectionContent}${otherPictures.map(imageHTML).join('')}</div>`;
     if(!dialog.open){dialog.showModal();document.body.classList.add('dialog-open');}
@@ -440,6 +459,14 @@
     state.limit=25;if(report.kind==='archive'||e.target.id==='trend-filter')renderQueries({resetScroll:true});else updateRankingPopulation();
   });
   $('close-detail').addEventListener('click',()=>navigate({detail:null}));
+  function setSnapshotSize(nativeSize){
+    snapshotDialog.classList.toggle('snapshot-native',nativeSize);
+    $('snapshot-size').textContent=nativeSize?'Вписать в окно':'Полный размер';
+    const canvas=$('snapshot-canvas');
+    canvas.tabIndex=nativeSize?0:-1;
+    canvas.scrollTo(0,0);
+  }
+  $('snapshot-size').addEventListener('click',()=>setSnapshotSize(!snapshotDialog.classList.contains('snapshot-native')));
   $('detail-body').addEventListener('click',event=>{
     const button=event.target.closest('.snapshot-open');
     if(!button)return;
@@ -448,8 +475,17 @@
     image.src=original.currentSrc||original.src;
     image.alt=original.alt;
     $('snapshot-title').textContent=button.dataset.snapshot;
+    const inline=Boolean(button.closest('.section-snapshots'));
+    const width=original.naturalWidth||Number(original.getAttribute('width'));
+    snapshotDialog.classList.toggle('snapshot-inline',inline);
+    snapshotDialog.classList.remove('snapshot-native');
+    snapshotDialog.style.setProperty('--snapshot-native-width',width+'px');
+    $('snapshot-size').hidden=true;
     snapshotDialog.classList.toggle('snapshot-dialog-wide', Number(original.getAttribute('width'))>Number(original.getAttribute('height')));
     snapshotDialog.showModal();
+    const canEnlarge=inline&&width>$('snapshot-canvas').clientWidth;
+    $('snapshot-size').hidden=!canEnlarge;
+    setSnapshotSize(canEnlarge&&window.matchMedia('(max-width:600px)').matches);
     snapshotDialog.scrollTop=0;
   });
   dialog.addEventListener('cancel',e=>{e.preventDefault();navigate({detail:null});});
