@@ -122,11 +122,9 @@
     }
     const cards = engines.map(engine => {
       const stats = view.stats[engine];
-      const bestOfChecks = Boolean(report.positionChecks) || (engine==='google' && report.googleRecheck?.bestOfChecks===true);
-      const sourceNote = report.positionChecks
-        ? 'Для каждого запроса выбрана лучшая позиция из доступных проверок за день'
-        : 'Лучшая позиция из доступных замеров XMLStock и ручных проверок';
-      const measuredLabel = stats.measured===rows.length ? queryCount(rows.length) : `${number(stats.measured)} из ${number(rows.length)} с замером`;
+      const measuredLabel = stats.measured!==rows.length
+        ? `<p>${number(stats.measured)} из ${number(rows.length)} с замером</p>`
+        : !report.positionChecks && engine==='yandex' ? `<p>${queryCount(rows.length)}</p>` : '';
       const newQueries = stats.newQueries;
       const highlights = [];
       if (stats.verification) {
@@ -139,7 +137,7 @@
       }
       return `<section class="engine-kpi-card surface engine-${engine}" aria-labelledby="november-${engine}">
         <div class="compact-kpi-heading"><h3 id="november-${engine}" class="searcher-name">${engine==='yandex'?'Яндекс':'Google'}</h3>
-        ${bestOfChecks ? `<p title="${sourceNote}">Лучшие из замеров</p>` : `<p>${measuredLabel}</p>`}</div>
+        ${measuredLabel}</div>
         <div class="engine-kpi-metrics">${[10,3].map(top=>metricHTML(stats,top)).join('')}</div>
         ${highlights.length?`<p class="ranking-highlight">${highlights.join('')}</p>`:''}</section>`;
     });
@@ -149,11 +147,14 @@
   function checkMethodHTML() {
     const checks = report.positionChecks;
     if (!checks) return '';
-    const top3 = checks.top3 ? '<p>Затем в XMLStock проверили запросы, по которым в ноябрьском отчёте сайт был в топ-3, а по итогам первых декабрьских проверок оказался ниже.</p>' : '';
+    const hasManual = checks.top3?.some(row => row.manual);
+    const google = checks.top3?.some(row => row.engine === 'google' && row.manual);
     return `<div id="check-method" hidden>
       <p>${esc(checks.region)} · ${date(checks.date)}. По каждому запросу сравнили лучшее место за день с итогом ноябрьского отчёта. В ноябре перепроверяли только Google.</p>
-      <p>В декабре проверили все запросы в Топвизоре. Если сайт был в топ-10 в ноябрьском отчёте или замере Топвизора, а в декабре вышел из десятки, мы перепроверили запрос в XMLStock. Оба сервиса показывают выдачу на смартфонах. В Яндексе эти запросы дополнительно проверили на компьютере.</p>
-      ${top3}
+      <p>Топвизор и XMLStock показывают выдачу на смартфонах. В XMLStock перепроверили запросы, которые были в десятке в ноябрьском отчёте или замере Топвизора, а в декабрьском замере Топвизора оказались ниже. В Яндексе их также проверили на компьютере.</p>
+      ${checks.top3 ? '<p>Затем в XMLStock перепроверили запросы, по которым сайт выпал из ноябрьского топ-3.</p>' : ''}
+      ${hasManual ? '<p>Часть запросов, по которым сайт остался ниже третьего места, дополнительно проверили на компьютере. Из этой проверки в таблицу добавили только более высокие позиции.</p>' : ''}
+      ${google ? '<p>Google не определил местоположение браузера. В этом случае учитывали только точные запросы со словом «Сургут».</p>' : ''}
     </div>`;
   }
 
@@ -169,11 +170,11 @@
     return `<div class="compact-traffic-comparison">
       <div class="compact-traffic-observation"><span>${beforeLabel}</span><strong>${number(before.total)}</strong></div>
       ${icon('arrow')}
-      <div class="compact-traffic-observation traffic-current"><span>${afterLabel}</span><strong ${estimate?'title="Оценка за полный месяц"':''}>${prefix}${number(after.total)}</strong></div>
+      <div class="compact-traffic-observation"><span>${afterLabel}</span><strong ${estimate?'title="Оценка за полный месяц"':''}>${prefix}${number(after.total)}</strong></div>
       ${percent===null?'':`<span class="kpi-delta ${tone}">${prefix}${signedNumber(percent)}%</span>`}
     </div>`;
   }
-  function searchVisitsHTML({current,yearAgo,monthAgo,sourceLabel,metric}) {
+  function searchVisitsHTML({current,yearAgo,monthAgo}) {
     const periods = [
       {id:'year',label:'Год к году',before:yearAgo,after:current},
       {id:'month',label:'К прошлому месяцу',before:monthAgo,after:current}
@@ -188,7 +189,6 @@
       <div class="compact-traffic-heading"><h3 id="organic-title">Поисковый трафик</h3>
         ${trafficControlsHTML(periods,selected)}</div>
       ${trafficComparisonHTML(selected,dates(selected.before),dates(current))}
-      <div class="compact-chart-legend">${esc(metric)} · ${esc(sourceLabel)}</div>
     </section>`;
   }
   function chartsHTML(){
@@ -379,7 +379,7 @@
     return note ? `<span title="${note.trim()}">${html}</span>` : html;
   }
   function checkSource(source) {
-    if (source === 'browser') return 'Ручная проверка на компьютере';
+    if (source === 'browser' || source === 'browserTop3') return 'Ручная проверка на компьютере';
     return source === 'xmlstock' || source === 'xmlstockTop3' ? 'XMLStock' : 'Топвизор';
   }
   function rowChecksHTML(row) {
@@ -392,9 +392,10 @@
       const value = rank === null ? absent : url
         ? `<a href="${esc(M.safeHref(url))}" target="_blank" rel="noopener noreferrer">${rank}${icon('external')}</a>`
         : number(rank);
-      const second = check.xmlstock && check.xmlstockTop3;
-      let label = source === 'browser' ? 'Вручную' : checkSource(source);
-      if (second && label === 'XMLStock') label += source === 'xmlstock' ? ' (1)' : ' (2)';
+      const manual = source === 'browser' || source === 'browserTop3';
+      let label = manual ? 'Вручную' : checkSource(source);
+      if (manual && check.browser && check.browserTop3) label += source === 'browser' ? ' (1)' : ' (2)';
+      if (label === 'XMLStock' && check.xmlstock && check.xmlstockTop3) label += source === 'xmlstock' ? ' (1)' : ' (2)';
       const chosen = check.source === source && rank !== null;
       return `<span>${chosen ? `<b>${label}</b>` : label} ${value}</span>`;
     };
@@ -404,6 +405,7 @@
       ${valueHTML(check, 'xmlstock', 50)}
       ${valueHTML(check, 'browser', 10)}
       ${valueHTML(check, 'xmlstockTop3', 50)}
+      ${valueHTML(check, 'browserTop3')}
       </div>`).join('');
   }
   function deltaHTML(c){

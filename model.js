@@ -160,7 +160,7 @@
     let best = topvisor;
     let source = 'topvisor';
     // On equal ranks keep the first source and its own URL.
-    for (const name of ['xmlstock', 'browser', 'xmlstockTop3']) {
+    for (const name of ['xmlstock', 'browser', 'xmlstockTop3', 'browserTop3']) {
       const candidate = check[name];
       if (Number.isInteger(candidate?.rank) && candidate.rank < (best.rank ?? Infinity)) {
         best = candidate;
@@ -172,9 +172,10 @@
   function compactRankingsView(report, rankings, filters) {
     const targeted = report.positionChecks;
     const rechecks = new Map((targeted?.rows ?? []).map(check => [check.engine + ':' + check.id, check]));
-    for (const {id,engine,query,xmlstock} of targeted?.top3 ?? []) {
+    for (const {id,engine,query,xmlstock,manual} of targeted?.top3 ?? []) {
       const key = engine + ':' + id;
-      rechecks.set(key, {...rechecks.get(key),id,engine,query,xmlstockTop3:xmlstock});
+      rechecks.set(key, {...rechecks.get(key),id,engine,query,xmlstockTop3:xmlstock,
+        ...(manual?{browserTop3:manual}:{})});
     }
     const googleRows = new Map((report.googleRecheck?.rows ?? []).map(row => [row.id, row]));
     const manualChecks = new Map((report.googleManualChecks ?? []).map(row => [row.id, row]));
@@ -224,15 +225,15 @@
       const metrics = {measured:measuredNow.length, beforeDate:previous?.date ?? null, afterDate:current.date};
       if (targeted) {
         const checked = measuredNow.map(row => row[engine].recheck).filter(Boolean);
-        const browser = checked.filter(row => row.browser);
+        const browser = checked.filter(row => row.browser || row.browserTop3);
         const inTen = observation => Number.isInteger(observation?.rank) && observation.rank <= 10;
         metrics.verification = {
           count:checked.length,
           bestTop10:checked.filter(inTen).length,
-          browserBest:checked.filter(row => row.source === 'browser').length,
+          browserBest:checked.filter(row => row.source === 'browser' || row.source === 'browserTop3').length,
           xmlTop10:checked.filter(row => inTen(row.xmlstock) || inTen(row.xmlstockTop3)).length,
-          browserCount:browser.length,
-          browserTop10:browser.filter(row => inTen(row.browser)).length,
+          savedBrowserCount:browser.length,
+          savedBrowserTop10:browser.filter(row => inTen(row.browser) || inTen(row.browserTop3)).length,
           entered:measuredNow.filter(row => {
             const [,before,after] = row[engine].history;
             return (before === null || before > 10) && Number.isInteger(after) && after <= 10;
@@ -485,14 +486,21 @@
         const key = engine + ':' + row.id;
         const check = firstRound.get(key);
         const rank = check ? bestObservation(row,engine,check).rank : row[engine];
-        if (rank === null || rank > 3) exits.set(key, row.query);
+        if (rank === null || rank > 3) exits.set(key, {query:row.query,rank});
       }
     }
     for (const check of checks.top3) {
       const key = check.engine + ':' + check.id;
-      if (exits.get(key) !== check.query || !exits.delete(key) || check.browser !== undefined)
+      const exit = exits.get(key);
+      if (!exit || exit.query !== check.query || !exits.delete(key) || check.browser !== undefined)
         throw Error('Лишняя или повторная проверка топ-3.');
       validateObservation(check.xmlstock, 50);
+      if (check.manual !== undefined) {
+        validateObservation(check.manual,check.engine === 'yandex' ? 10 : 50);
+        const prior = Math.min(exit.rank ?? Infinity, check.xmlstock.rank ?? Infinity);
+        if (prior <= 3 || check.manual.rank === null || check.manual.rank >= prior)
+          throw Error('Ручной замер не улучшает позицию после пересъёма топ-3.');
+      }
     }
     if (exits.size) throw Error('Не все выходы из топ-3 проверены.');
   }

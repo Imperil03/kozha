@@ -1,11 +1,11 @@
 {
   "files": {
-    "index.html": "b4aef049dc9f945fe1b4bcb1bd7c6eeb7ba0857d82217e886457dc4ab69b8567",
+    "index.html": "0f3fa9f73c78f107d7971a3bd7365e1c04378e1f58aeee8ffcfa45795a8e3e07",
     "styles.css": "631f88daee0bd2bc54047003d8930cb554ab8551ec251c1a02b93bb1f3107122",
-    "results.css": "9dfb1370f4fb8c08ef3f3ed9b7b20334823c2d0b4ba9a234384e3a664c7eaa13",
+    "results.css": "d2676fa31f88656b8cc0f8e9ceba07b7fe7682bcbceb377182e69309d551f84d",
     "archive.css": "67325cc6f19cc5849795e0bba7cd2e16eba83593104e14b0210f34ad209bbad1",
-    "model.js": "4b3597cb947884cc3dd1d3228267aa1f02dfae0a4138eb663d6450c3c79c6ec5",
-    "app.js": "75d94c864c1f381a632979a89ff65f90a6d1ac49433d40bd073eaf2c13ac9fd3",
+    "model.js": "71b986cba5c93ef4d9489fd5a31639d376e289aae46c45dc44b81e898493f326",
+    "app.js": "4ad8ef21fc07c74752224bdf3215a6e64e3e7384f7caeb35c2940f1a4bcd5b3a",
     "assets/fonts/Montserrat-Regular.woff2": "133eee529400866a00fdd329c3b253d6c4a4e8c87c40ab502394e4f8cbd4789f",
     "assets/fonts/Montserrat-Medium.woff2": "535beca8eb5df516ef813a1b8b716925345dd079b7aa10bc83f8794d65e1e7f3",
     "assets/fonts/Montserrat-SemiBold.woff2": "defb5292312d3eb578c0eea6f795f3f0f79fa76d67a5c4a774c1d8e5517a49b2",
@@ -41,7 +41,7 @@
     "evidence/kozha-seo-audit-2026-10-16.xlsx": "3374109c1d2098084589d4501f86e14ae457b2f87f10662001f039854051406d",
     "evidence/kozha-mobile-performance-2026-10-16.xlsx": "e2093fd59c6db474607e3f1865af2da615412cbf114f1ce70d0032f0041b091a",
     "evidence/kozha-seo-page-priorities-2026-10-17.xlsx": "374ad6d0453d8f8772ff143b459a78e26c3a2d249184c6243e75536246745da2",
-    "report-data.js": "5b69c05ab3eeb920a18e427480fa7f0e813c5286668416dd6bcd5af36bf8556d",
+    "report-data.js": "504f856279563c7402eb0c03790a2cc632ba19c3f6af6739b030ca468f6627dc",
     ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }
 }
