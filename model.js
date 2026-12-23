@@ -160,7 +160,7 @@
     let best = topvisor;
     let source = 'topvisor';
     // On equal ranks keep the first source and its own URL.
-    for (const name of ['xmlstock', 'browser']) {
+    for (const name of ['xmlstock', 'browser', 'xmlstockTop3']) {
       const candidate = check[name];
       if (Number.isInteger(candidate?.rank) && candidate.rank < (best.rank ?? Infinity)) {
         best = candidate;
@@ -172,6 +172,10 @@
   function compactRankingsView(report, rankings, filters) {
     const targeted = report.positionChecks;
     const rechecks = new Map((targeted?.rows ?? []).map(check => [check.engine + ':' + check.id, check]));
+    for (const {id,engine,query,xmlstock} of targeted?.top3 ?? []) {
+      const key = engine + ':' + id;
+      rechecks.set(key, {...rechecks.get(key),id,engine,query,xmlstockTop3:xmlstock});
+    }
     const googleRows = new Map((report.googleRecheck?.rows ?? []).map(row => [row.id, row]));
     const manualChecks = new Map((report.googleManualChecks ?? []).map(row => [row.id, row]));
     const verifiedRows = rankings.after.rows.map(row => {
@@ -226,7 +230,7 @@
           count:checked.length,
           bestTop10:checked.filter(inTen).length,
           browserBest:checked.filter(row => row.source === 'browser').length,
-          xmlTop10:checked.filter(row => inTen(row.xmlstock)).length,
+          xmlTop10:checked.filter(row => inTen(row.xmlstock) || inTen(row.xmlstockTop3)).length,
           browserCount:browser.length,
           browserTop10:browser.filter(row => inTen(row.browser)).length,
           entered:measuredNow.filter(row => {
@@ -238,6 +242,7 @@
             return Number.isInteger(before) && before <= 10 && (after === null || after > 10);
           }).length
         };
+        metrics.improved = measuredNow.filter(row => row[engine].change.kind === 'up').length;
       }
       if (engine==='google' && report.googleRecheck) {
         const newQueries = measuredNow.filter(row => row.isNew);
@@ -455,19 +460,41 @@
           required.set(engine + ':' + row.id, row.query);
       }
     }
+    const validateObservation = (observation, limit) => {
+      if (!observation || !measured(observation.rank) || observation.rank > limit ||
+          (observation.rank === null ? observation.url !== undefined : !ownRankingUrl(observation.url))) {
+        throw Error('Некорректное место или адрес при перепроверке.');
+      }
+    };
+    const firstRound = new Map();
     for (const check of checks.rows) {
       const key = check.engine + ':' + check.id;
       if (required.get(key) !== check.query || !required.delete(key)) throw Error('Лишняя или повторная проверка.');
-      for (const [source, limit] of [['xmlstock', 50], ['browser', 10]]) {
-        const observation = check[source];
-        if (source === 'browser' && observation === undefined) continue;
-        if (!observation || !measured(observation.rank) || observation.rank > limit ||
-            (observation.rank === null ? observation.url !== undefined : !ownRankingUrl(observation.url))) {
-          throw Error('Некорректное место или адрес при перепроверке.');
-        }
-      }
+      validateObservation(check.xmlstock, 50);
+      if (check.browser !== undefined) validateObservation(check.browser, 10);
+      firstRound.set(key,check);
     }
     if (required.size) throw Error('Не все выпавшие запросы проверены.');
+    if (checks.top3 === undefined) return;
+    if (!Array.isArray(checks.top3)) throw Error('Не задан список перепроверок топ-3.');
+    const exits = new Map();
+    for (const row of after.rows) {
+      for (const engine of ENGINES) {
+        const previous = published.get(row.id)[engine];
+        if (previous === null || previous > 3) continue;
+        const key = engine + ':' + row.id;
+        const check = firstRound.get(key);
+        const rank = check ? bestObservation(row,engine,check).rank : row[engine];
+        if (rank === null || rank > 3) exits.set(key, row.query);
+      }
+    }
+    for (const check of checks.top3) {
+      const key = check.engine + ':' + check.id;
+      if (exits.get(key) !== check.query || !exits.delete(key) || check.browser !== undefined)
+        throw Error('Лишняя или повторная проверка топ-3.');
+      validateObservation(check.xmlstock, 50);
+    }
+    if (exits.size) throw Error('Не все выходы из топ-3 проверены.');
   }
   function validateSearchVisits(report) {
     const {current, yearAgo, monthAgo, sourceLabel, metric, attribution} = report.searchVisits;
