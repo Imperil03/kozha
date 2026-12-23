@@ -309,8 +309,6 @@
 .compact-traffic-observation > strong { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; letter-spacing: -.025em; }
 .compact-traffic-comparison svg { width: 15px; height: 15px; color: var(--muted); margin-block-end: 10px; }
 .compact-traffic-comparison .kpi-delta { margin-block-end: 5px; }
-.with-checks .compact-traffic-comparison { display: grid; grid-template-columns: 124px 15px 124px max-content; margin-bottom: 0; }
-.with-checks .compact-traffic-observation { align-items: center; white-space: nowrap; }
 .compact-traffic-history { border-top: 1px solid var(--line); padding-top: 12px; }
 .compact-chart-heading h4 { margin: 0; line-height: 1.5; font-size: 14px; }
 .compact-chart-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 12px; }
@@ -380,16 +378,156 @@
   .queries-card.november-queries .table-filters.november-table-filters.has-cohorts { grid-template-columns: 1fr; gap: 12px; }
   .rank-current-delta { display: block; margin: 0 auto; }
 }
-@media (max-width: 460px) {
-  .with-checks .compact-traffic-comparison { grid-template-columns: 110px 15px 110px max-content; column-gap: 3px; }
-  .with-checks .traffic-period-controls button { padding-inline: 7px; font-size: 12px; }
-}
-@media (max-width: 395px) {
-  .with-checks .compact-traffic-comparison { grid-template-columns: 110px 15px 110px; }
-  .with-checks .compact-traffic-comparison .kpi-delta { grid-column: 3; justify-self: center; margin-bottom: 0; }
-}
 @media (max-width: 380px) {
   .november-kpis .engine-kpi-metrics { gap: 10px; }
   .november-kpis .engine-kpi-metric + .engine-kpi-metric { padding-inline-start: 10px; }
   .november-kpis .kpi-count { font-size: 11px; }
+}
+
+/* The December overview is separate from the archived and November layouts. */
+.with-checks .november-traffic, .search-overview {
+  margin-bottom: 20px;
+  padding: clamp(22px, 2.3vw, 32px);
+}
+.with-checks .compact-traffic-heading h3 { font-size: clamp(21px, 1.8vw, 25px); font-weight: 600; }
+.visit-comparison {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max(20%, 168px);
+  align-items: center;
+  gap: clamp(24px, 3vw, 48px);
+  margin-top: 24px;
+}
+.visit-periods { display: grid; row-gap: 18px; }
+.visit-row {
+  display: grid;
+  grid-template-columns: clamp(150px, 14vw, 192px) 76px minmax(0, 1fr);
+  column-gap: clamp(16px, 2.4vw, 36px);
+  align-items: center;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.visit-total, .visit-change > :first-child {
+  font-size: clamp(28px, 2.3vw, 34px);
+  line-height: 1.2;
+  font-weight: 500;
+}
+.visit-total { color: var(--ink); text-align: right; }
+.visit-bar { height: 12px; border-radius: 8px; background: #a2adcc; }
+.visit-row:last-child .visit-bar { background: var(--accent); }
+.visit-change {
+  display: grid;
+  gap: 6px;
+  padding-left: clamp(24px, 3vw, 48px);
+  border-left: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.search-overview { padding-bottom: 10px; }
+.search-overview .compact-traffic-heading > span { color: var(--muted); font-size: 16px; }
+.rank-overview {
+  margin-top: 20px;
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  line-height: 1.4;
+}
+.rank-overview :is(th,td) {
+  padding: 20px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+  font-weight: 500;
+  vertical-align: middle;
+}
+.rank-overview thead th {
+  font-size: 15px;
+  padding-block: 12px 16px;
+  color: var(--muted);
+  border-color: #d0d8e6;
+}
+.rank-overview thead th:nth-child(-n+2), .rank-overview tbody th { text-align: left; }
+.rank-overview thead th:first-child, .rank-overview .searcher-name { padding-left: 0; }
+.rank-overview thead th:nth-child(2) { width: 12%; }
+.rank-overview .searcher-name { font-size: 21px; font-weight: 600; }
+.rank-overview .engine-yandex { color: var(--searcher-yandex, #bd2f1b); }
+.rank-overview .engine-google { color: var(--searcher-google, #1b5fbc); }
+.rank-overview .rank-total { font-size: clamp(21px, 1.8vw, 25px); }
+.rank-overview .rank-share, .rank-overview [scope=row] { color: var(--muted); font-size: 18px; }
+.rank-overview .kpi-delta { display: inline-block; min-width: 64px; padding: 5px 10px; font-size: 16px; font-weight: 500; border-radius: 6px; }
+.rank-overview .rank-mobile-head { display: none; }
+.rank-movements { color: var(--muted); font-size: 15px; }
+.rank-movements summary {
+  list-style: none;
+  cursor: pointer;
+  width: fit-content;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 16px;
+  min-height: 44px;
+  font-weight: 500;
+}
+.rank-movements summary::-webkit-details-marker { display: none; }
+.rank-movements summary:hover { color: var(--accent); }
+.rank-movements summary svg { width: 17px; height: 17px; transform: rotate(90deg); }
+.rank-movements[open] summary svg { transform: rotate(-90deg); }
+.movement-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 8%; padding: 6px 0 22px; }
+.movement-groups h4 { color: var(--ink); margin: 0 0 10px; font-size: 16px; font-weight: 600; }
+.movement-groups dl { margin: 0; display: grid; gap: 8px; }
+.movement-groups dl div { display: flex; justify-content: space-between; gap: 14px; }
+.movement-groups dd { margin: 0; font-weight: 500; color: var(--ink); }
+@media (max-width: 1000px) {
+  .rank-overview :is(th,td) { padding-inline: 6px; }
+  .rank-overview thead th { font-size: 13px; }
+  .rank-overview .searcher-name { font-size: 18px; }
+  .rank-overview .rank-share, .rank-overview [scope=row] { font-size: 16px; }
+}
+@media (max-width: 760px) {
+  .with-checks .november-traffic, .search-overview { padding: 20px; margin-bottom: 16px; }
+  .search-overview { padding-bottom: 6px; }
+  .with-checks .compact-traffic-heading { gap: 8px 14px; }
+  .visit-comparison { grid-template-columns: minmax(0,1fr); gap: 20px; margin-top: 20px; }
+  .visit-row { font-size: 15px; grid-template-columns: 142px 68px minmax(0,1fr); }
+  .visit-change { display: flex; align-items: center; gap: 15px; padding: 15px 0 0; border: 0; border-top: 1px solid var(--line); font-size: 15px; }
+  .visit-change > :first-child { font-size: 24px; }
+  .rank-overview { margin-top: 4px; }
+  .rank-overview thead, .rank-overview th[rowspan="2"] { display: none; }
+  .rank-overview .rank-mobile-head { display: table-row; }
+  .rank-overview :is(th,td) { padding: 16px 2px; }
+  .rank-overview .rank-mobile-head th { padding-top: 22px; padding-bottom: 12px; font-size: 13px; }
+  .rank-overview .rank-mobile-head th:not(:first-child) { color: var(--muted); text-align: center; }
+  .rank-overview .rank-mobile-head .searcher-name { font-size: 17px; width: 24%; }
+  .rank-overview th[scope=row] { padding-left: 0; }
+  .rank-overview .rank-total { font-size: 19px; }
+  .rank-overview .kpi-delta { min-width: 45px; padding: 4px 5px; font-size: 14px; }
+  .rank-overview :is(th,td):last-child { padding-right: 0; width: 22%; }
+  .rank-movements { font-size: 14px; }
+}
+@media (max-width: 560px) {
+  .with-checks .november-traffic, .search-overview { padding: 18px 16px; }
+  .search-overview { padding-bottom: 4px; }
+  .with-checks .compact-traffic-heading h3 { font-size: 19px; }
+  .with-checks .traffic-period-controls { width: 100%; display: grid; grid-template-columns: auto auto; margin-top: 6px; }
+  .with-checks .traffic-period-controls button { padding-inline: 5px; font-size: 12px; }
+  .search-overview .compact-traffic-heading > span { font-size: 13px; }
+  .visit-row { grid-template-columns: 1fr auto; row-gap: 9px; }
+  .visit-total { font-size: 24px; }
+  .visit-bar { grid-column: 1 / -1; height: 9px; }
+  .visit-change { justify-content: space-between; }
+  .rank-overview .rank-share, .rank-overview [scope=row] { font-size: 14px; }
+  .rank-overview .rank-total { font-size: 17px; }
+  .rank-overview .rank-mobile-head th { font-size: 12px; }
+  .rank-overview .rank-mobile-head .searcher-name { font-size: 15px; }
+  .rank-overview .kpi-delta { font-size: 13px; min-width: 40px; padding: 4px; }
+  .movement-groups { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 360px) {
+  .rank-overview .rank-mobile-head .searcher-name { font-size: 13px; }
+  .rank-overview .rank-mobile-head th { font-size: 11px; }
+  .rank-overview .rank-share, .rank-overview [scope=row] { font-size: 13px; }
+  .rank-overview .rank-total { font-size: 16px; }
+  .rank-overview .kpi-delta { font-size: 12px; min-width: 35px; padding: 4px 2px; }
 }

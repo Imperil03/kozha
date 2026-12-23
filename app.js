@@ -13,6 +13,7 @@
   const shortDate = value => date(value).slice(0,5);
   const periodLabel = period => `${shortDate(period.start)}–${shortDate(period.end)}`;
   const signedNumber = value => (value>0?'+':value<0?'−':'')+number(Math.abs(value));
+  const changeTone = value => value>0 ? 'positive' : value<0 ? 'negative' : 'neutral';
   const plural = new Intl.PluralRules('ru-RU');
   const queryCount = count => `${number(count)} ${{one:'запрос',few:'запроса',many:'запросов'}[plural.select(count)]}`;
   const icon=(name,cls='')=>`<svg class="${cls}" aria-hidden="true" viewBox="0 0 24 24">${{
@@ -101,17 +102,73 @@
   }
   function kpisHTML(){
     if(report.kind==='archive')return `<div class="engine-kpi-grid">${engines.map(e=>`<section class="engine-kpi-card surface engine-${e}"><h3 class="searcher-name">${e==='yandex'?'Яндекс':'Google'}</h3><div class="engine-kpi-metrics">${report.metrics[e].map(archiveMetricHTML).join('')}</div></section>`).join('')}</div>`;
+    if (report.positionChecks) return rankingOverviewHTML();
     if (view.compact) return compactKpisHTML();
     return `<div id="ranking-kpis" class="engine-kpi-grid client-kpi-grid">${engines.map(e=>`<section class="engine-kpi-card surface engine-${e}"><h3 class="searcher-name">${e==='yandex'?'Яндекс':'Google'}</h3><div class="engine-kpi-metrics">${[10,3].map(top=>{
       const values=view.timeline.stats[e]['top'+top],before=values[1],after=values[2];
       return `<div class="engine-kpi-metric"><h4>Топ-${top}</h4><div class="kpi-values"><div><span class="kpi-period">Было</span><span class="number before">${number(before)}</span></div>${icon('arrow','kpi-arrow')}<div><span class="kpi-period">Стало</span><span class="number neutral">${number(after)}</span></div></div><p class="kpi-count">из ${rows.length} запросов${rows.length?' · '+number(after/rows.length*100)+'%':''}</p></div>`;
     }).join('')}</div></section>`).join('')}</div>`;
   }
+  function rankingOverviewHTML() {
+    const [,before,after] = view.timeline.dates;
+    const dayMonth = new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'});
+    const when = (day,short=false) => `<time datetime="${day}">${short?shortDate(day):dayMonth.format(new Date(day+'T12:00:00Z'))}</time>`;
+    const labels = {yandex:'Яндекс',google:'Google'};
+    const engineHeading = (engine,span=1) => `<th class="searcher-name engine-${engine}" scope="rowgroup" rowspan="${span}">${labels[engine]}</th>`;
+    const group = engine => {
+      const stats = view.stats[engine];
+      const lines = [10,3].map(top=>{
+        const metric = stats['top'+top];
+        const hasData = stats.measured>0;
+        const change = hasData && metric.delta!==null
+          ? `<span class="kpi-delta ${changeTone(metric.delta)}">${signedNumber(metric.delta)}</span>` : '—';
+        return `<tr>
+          ${top===10 ? engineHeading(engine,2) : ''}
+          <th scope="row">Топ-${top}</th>
+          <td class="rank-total">${hasData && metric.before!==null ? number(metric.before) : '—'}</td>
+          <td class="rank-total">${hasData ? number(metric.current) : '—'}</td>
+          <td>${change}</td>
+          <td class="rank-share">${hasData ? number(metric.current/stats.measured*100)+'%' : '—'}</td>
+        </tr>`;
+      }).join('');
+      return `<tbody>
+        <tr class="rank-mobile-head">
+          ${engineHeading(engine)}
+          <th scope="col">${when(before,true)}</th><th scope="col">${when(after,true)}</th>
+          <th scope="col" aria-label="Изменение">Изм.</th><th scope="col" aria-label="Доля запросов">Доля</th>
+        </tr>
+        ${lines}
+      </tbody>`;
+    };
+    const movements = engines.map(engine=>{
+      const {verification,improved} = view.stats[engine];
+      return `<section><h4>${labels[engine]}</h4><dl>
+        <div><dt>Вошли в топ-10</dt><dd>${number(verification.entered)}</dd></div>
+        <div><dt>Вышли из топ-10</dt><dd>${number(verification.exited)}</dd></div>
+        <div><dt>Поднялись в выдаче</dt><dd>${number(improved)}</dd></div>
+      </dl></section>`;
+    }).join('');
+    const opened = $('ranking-kpis')?.querySelector('details')?.open;
+    return `<section id="ranking-kpis" class="surface search-overview" aria-labelledby="overview-title">
+      <div class="compact-traffic-heading"><h3 id="overview-title">Позиции в поиске</h3><span>${queryCount(rows.length)}</span></div>
+      <table class="rank-overview" aria-labelledby="overview-title">
+        <thead><tr><th scope="col">Поисковик</th><th scope="col">Группа</th>
+          <th scope="col">${when(before)}</th><th scope="col">${when(after)}</th>
+          <th scope="col">Изменение</th><th scope="col">Доля запросов</th>
+        </tr></thead>
+        ${engines.map(group).join('')}
+      </table>
+      <details class="rank-movements"${opened?' open':''}>
+        <summary>Подробнее о динамике ${icon('chevron')}</summary>
+        ${rows.length ? `<div class="movement-groups">${movements}</div>` : '<p>Нет запросов для сравнения.</p>'}
+      </details>
+    </section>`;
+  }
   function compactKpisHTML() {
     function metricHTML(stats, top) {
       const metric = stats['top'+top];
       if (!stats.measured) return `<div class="engine-kpi-metric"><h4>Топ-${top}</h4><p class="no-metric">Нет данных</p></div>`;
-      const tone = metric.delta > 0 ? 'positive' : metric.delta < 0 ? 'negative' : 'neutral';
+      const tone = changeTone(metric.delta);
       const toneClass = tone === 'neutral' ? '' : tone;
       const before = metric.before === null ? '' : `<div class="kpi-observation"><time datetime="${stats.beforeDate}">${date(stats.beforeDate).slice(0,5)}</time><span class="kpi-prior-number">${number(metric.before)}</span></div>`;
       const badge = metric.delta === null ? '' : `<span class="kpi-delta ${tone}" aria-label="Изменение ${signedNumber(metric.delta)}">${signedNumber(metric.delta)}</span>`;
@@ -124,17 +181,11 @@
       const stats = view.stats[engine];
       const measuredLabel = stats.measured!==rows.length
         ? `<p>${number(stats.measured)} из ${number(rows.length)} с замером</p>`
-        : !report.positionChecks && engine==='yandex' ? `<p>${queryCount(rows.length)}</p>` : '';
+        : engine==='yandex' ? `<p>${queryCount(rows.length)}</p>` : '';
       const newQueries = stats.newQueries;
       const highlights = [];
-      if (stats.verification) {
-        const {entered} = stats.verification;
-        if (entered) highlights.push(`<span><strong>${queryCount(entered)}</strong> ${plural.select(entered)==='one'?'вошёл':'вошли'} в топ-10</span>`);
-        if (stats.improved) highlights.push(`<span><strong>${queryCount(stats.improved)}</strong> ${plural.select(stats.improved)==='one'?'поднялся':'поднялись'} в выдаче</span>`);
-      } else {
-        if (newQueries?.top10) highlights.push(`<span>Новые в топ-10 <strong>${number(newQueries.top10)} из ${number(newQueries.total)}</strong></span>`);
-        if (stats.improved) highlights.push(`<span>Улучшили позиции <strong>${queryCount(stats.improved)}</strong></span>`);
-      }
+      if (newQueries?.top10) highlights.push(`<span>Новые в топ-10 <strong>${number(newQueries.top10)} из ${number(newQueries.total)}</strong></span>`);
+      if (stats.improved) highlights.push(`<span>Улучшили позиции <strong>${queryCount(stats.improved)}</strong></span>`);
       return `<section class="engine-kpi-card surface engine-${engine}" aria-labelledby="november-${engine}">
         <div class="compact-kpi-heading"><h3 id="november-${engine}" class="searcher-name">${engine==='yandex'?'Яндекс':'Google'}</h3>
         ${measuredLabel}</div>
@@ -164,7 +215,7 @@
   }
   function trafficComparisonHTML({before,after}, beforeLabel, afterLabel, estimate=false) {
     const difference = after.total - before.total;
-    const tone = difference > 0 ? 'positive' : difference < 0 ? 'negative' : 'neutral';
+    const tone = changeTone(difference);
     const percent = trafficPercent(before.total,after.total);
     const prefix = estimate ? '≈ ' : '';
     return `<div class="compact-traffic-comparison">
@@ -174,22 +225,40 @@
       ${percent===null?'':`<span class="kpi-delta ${tone}">${prefix}${signedNumber(percent)}%</span>`}
     </div>`;
   }
-  function searchVisitsHTML({current,yearAgo,monthAgo}) {
+  function searchVisitsHTML(visits) {
     const periods = [
-      {id:'year',label:'Год к году',before:yearAgo,after:current},
-      {id:'month',label:'К прошлому месяцу',before:monthAgo,after:current}
+      {id:'year',label:'Год к году'},
+      {id:'month',label:'К прошлому месяцу'}
     ];
     const selected = periods.find(item => item.id===state.trafficPeriod) ?? periods[0];
-    const dates = period => {
-      const end = new Date(period.end + 'T12:00:00Z').toLocaleDateString('ru-RU',
-        {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'}).replace(/ г\.$/,'');
-      return `${Number(period.start.slice(-2))}–${end}`;
-    };
     return `<section id="organic-traffic" class="november-traffic surface" aria-labelledby="organic-title">
       <div class="compact-traffic-heading"><h3 id="organic-title">Поисковый трафик</h3>
         ${trafficControlsHTML(periods,selected)}</div>
-      ${trafficComparisonHTML(selected,dates(selected.before),dates(current))}
+      <div id="visit-comparison" class="visit-comparison" aria-live="polite" aria-atomic="true">
+        ${visitBarsHTML(visits)}
+      </div>
     </section>`;
+  }
+  function visitBarsHTML({current,yearAgo,monthAgo}) {
+    const before = state.trafficPeriod==='month' ? monthAgo : yearAgo;
+    const scale = Math.max(1,before.total,current.total);
+    const difference = current.total-before.total;
+    const percent = trafficPercent(before.total,current.total);
+    const visits = {one:'визит',few:'визита',many:'визитов'}[plural.select(Math.abs(difference))];
+    const periodRow = period => {
+      const end = new Date(period.end + 'T12:00:00Z').toLocaleDateString('ru-RU',
+        {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'}).replace(/ г\.$/,'');
+      return `<div class="visit-row">
+        <span>${Number(period.start.slice(-2))}–${end}</span>
+        <span class="visit-total">${number(period.total)}</span>
+        <span class="visit-bar" aria-hidden="true" style="width:${period.total/scale*100}%"></span>
+      </div>`;
+    };
+    return `<div class="visit-periods">${periodRow(before)}${periodRow(current)}</div>
+      <div class="visit-change">
+        ${percent===null?'':`<span class="${changeTone(difference)}">${signedNumber(percent)}%</span>`}
+        <span>${signedNumber(difference)} ${visits}</span>
+      </div>`;
   }
   function chartsHTML(){
     const archive=report.kind==='archive';
@@ -528,7 +597,21 @@
       toggle.textContent = show ? 'Скрыть замеры' : 'Показать замеры';
       return;
     }
-    const periodToggle=e.target.closest('[data-traffic-period]');if(periodToggle){state.trafficPeriod=periodToggle.dataset.trafficPeriod;$('organic-traffic').outerHTML=trafficHTML();renderTrafficChart();[...document.querySelectorAll('[data-traffic-period]')].find(button=>button.dataset.trafficPeriod===state.trafficPeriod)?.focus({preventScroll:true});return;}
+    const periodToggle=e.target.closest('[data-traffic-period]');
+    if(periodToggle){
+      if (periodToggle.getAttribute('aria-pressed')==='true') return;
+      state.trafficPeriod=periodToggle.dataset.trafficPeriod;
+      if (report.searchVisits) {
+        $('organic-traffic').querySelectorAll('[data-traffic-period]').forEach(button=>
+          button.setAttribute('aria-pressed', String(button===periodToggle)));
+        $('visit-comparison').innerHTML=visitBarsHTML(report.searchVisits);
+      } else {
+        $('organic-traffic').outerHTML=trafficHTML();
+        renderTrafficChart();
+        $('organic-traffic').querySelector('[data-traffic-period][aria-pressed=true]')?.focus({preventScroll:true});
+      }
+      return;
+    }
     const trafficToggle=e.target.closest('[data-traffic-series]');if(trafficToggle){const key=trafficToggle.dataset.trafficSeries;if(state.trafficVisible.has(key)){if(state.trafficVisible.size===1)return;state.trafficVisible.delete(key);}else state.trafficVisible.add(key);renderTrafficChart();return;}
     if(e.target.closest('#reset-filters')){state.filters={search:'',direction:'',trend:'all'};state.limit=25;$('query-search').value='';$('direction-filter').value='';if($('trend-filter'))$('trend-filter').value='all';if(report.kind==='archive')renderQueries({resetScroll:true});else updateRankingPopulation();$('query-search').focus({preventScroll:true});return;}
     if(e.target.closest('#show-more')){state.limit+=25;renderQueries();}
