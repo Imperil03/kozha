@@ -1,11 +1,11 @@
 {
   "files": {
-    "index.html": "77e75f4a58eaec8591153c9b29d750b715b34933890c8f6521af71e0a089eb8c",
+    "index.html": "ba674787733d14caaf69415be47daf58c693568cce2120fd84943b4ce8b013f0",
     "styles.css": "631f88daee0bd2bc54047003d8930cb554ab8551ec251c1a02b93bb1f3107122",
-    "results.css": "478e9ad32f5258aa5e40a91e7e1c22c3946bcf53ef54cde30ace2ee663b0267f",
+    "results.css": "247809651175a3af20f5f656c0a383432fbe71f5d1810611834e2a6ddbe10749",
     "archive.css": "67325cc6f19cc5849795e0bba7cd2e16eba83593104e14b0210f34ad209bbad1",
     "model.js": "71b986cba5c93ef4d9489fd5a31639d376e289aae46c45dc44b81e898493f326",
-    "app.js": "33a9a4bedd7c14e02e9bd6c62fd913e6e59b46f1f6a8e3b9c7eda5b2655b92a8",
+    "app.js": "03def5151f1c7c1e2e9071e2be0cf260f259e566d8afba53bea2b98fb86883ab",
     "assets/fonts/Montserrat-Regular.woff2": "133eee529400866a00fdd329c3b253d6c4a4e8c87c40ab502394e4f8cbd4789f",
     "assets/fonts/Montserrat-Medium.woff2": "535beca8eb5df516ef813a1b8b716925345dd079b7aa10bc83f8794d65e1e7f3",
     "assets/fonts/Montserrat-SemiBold.woff2": "defb5292312d3eb578c0eea6f795f3f0f79fa76d67a5c4a774c1d8e5517a49b2",
@@ -41,7 +41,7 @@
     "evidence/kozha-seo-audit-2026-10-16.xlsx": "3374109c1d2098084589d4501f86e14ae457b2f87f10662001f039854051406d",
     "evidence/kozha-mobile-performance-2026-10-16.xlsx": "e2093fd59c6db474607e3f1865af2da615412cbf114f1ce70d0032f0041b091a",
     "evidence/kozha-seo-page-priorities-2026-10-17.xlsx": "374ad6d0453d8f8772ff143b459a78e26c3a2d249184c6243e75536246745da2",
-    "report-data.js": "504f856279563c7402eb0c03790a2cc632ba19c3f6af6739b030ca468f6627dc",
+    "report-data.js": "eeb4665a9aac40b271b5c3d952448c7d1e15957cab2634fbf90ea0066349e71e",
     ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   }
 }

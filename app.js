@@ -140,15 +140,6 @@
         ${lines}
       </tbody>`;
     };
-    const movements = engines.map(engine=>{
-      const {verification,improved} = view.stats[engine];
-      return `<section><h4>${labels[engine]}</h4><dl>
-        <div><dt>Вошли в топ-10</dt><dd>${number(verification.entered)}</dd></div>
-        <div><dt>Вышли из топ-10</dt><dd>${number(verification.exited)}</dd></div>
-        <div><dt>Поднялись в выдаче</dt><dd>${number(improved)}</dd></div>
-      </dl></section>`;
-    }).join('');
-    const opened = $('ranking-kpis')?.querySelector('details')?.open;
     return `<section id="ranking-kpis" class="surface search-overview" aria-labelledby="overview-title">
       <div class="compact-traffic-heading"><h3 id="overview-title">Позиции в поиске</h3><span>${queryCount(rows.length)}</span></div>
       <table class="rank-overview" aria-labelledby="overview-title">
@@ -158,10 +149,6 @@
         </tr></thead>
         ${engines.map(group).join('')}
       </table>
-      <details class="rank-movements"${opened?' open':''}>
-        <summary>Подробнее о динамике ${icon('chevron')}</summary>
-        ${rows.length ? `<div class="movement-groups">${movements}</div>` : '<p>Нет запросов для сравнения.</p>'}
-      </details>
     </section>`;
   }
   function compactKpisHTML() {
