@@ -101,13 +101,13 @@
   }
   function kpisHTML(){
     if(report.kind==='archive')return `<div class="engine-kpi-grid">${engines.map(e=>`<section class="engine-kpi-card surface engine-${e}"><h3 class="searcher-name">${e==='yandex'?'Яндекс':'Google'}</h3><div class="engine-kpi-metrics">${report.metrics[e].map(archiveMetricHTML).join('')}</div></section>`).join('')}</div>`;
-    if (view.compact) return novemberKpisHTML();
+    if (view.compact) return compactKpisHTML();
     return `<div id="ranking-kpis" class="engine-kpi-grid client-kpi-grid">${engines.map(e=>`<section class="engine-kpi-card surface engine-${e}"><h3 class="searcher-name">${e==='yandex'?'Яндекс':'Google'}</h3><div class="engine-kpi-metrics">${[10,3].map(top=>{
       const values=view.timeline.stats[e]['top'+top],before=values[1],after=values[2];
       return `<div class="engine-kpi-metric"><h4>Топ-${top}</h4><div class="kpi-values"><div><span class="kpi-period">Было</span><span class="number before">${number(before)}</span></div>${icon('arrow','kpi-arrow')}<div><span class="kpi-period">Стало</span><span class="number neutral">${number(after)}</span></div></div><p class="kpi-count">из ${rows.length} запросов${rows.length?' · '+number(after/rows.length*100)+'%':''}</p></div>`;
     }).join('')}</div></section>`).join('')}</div>`;
   }
-  function novemberKpisHTML() {
+  function compactKpisHTML() {
     function metricHTML(stats, top) {
       const metric = stats['top'+top];
       if (!stats.measured) return `<div class="engine-kpi-metric"><h4>Топ-${top}</h4><p class="no-metric">Нет данных</p></div>`;
@@ -120,20 +120,68 @@
         <strong class="kpi-current-number ${toneClass}">${number(metric.current)}</strong></div>${badge}</div>
         <p class="kpi-count">${number(metric.current / stats.measured * 100)}% запросов</p></div>`;
     }
-    const cards = engines.map(engine => {
+    const order = report.positionChecks ? ['google','yandex'] : engines;
+    const cards = order.map(engine => {
       const stats = view.stats[engine];
       const bestOfChecks = engine==='google' && report.googleRecheck?.bestOfChecks===true;
       const measuredLabel = stats.measured===rows.length ? queryCount(rows.length) : `${number(stats.measured)} из ${number(rows.length)} с замером`;
       const newQueries = stats.newQueries;
       const highlights = [newQueries?.top10 ? `<span>Новые в топ-10 <strong>${number(newQueries.top10)} из ${number(newQueries.total)}</strong></span>` : '',
         stats.improved ? `<span>Улучшили позиции <strong>${queryCount(stats.improved)}</strong></span>` : ''].filter(Boolean);
+      const check = stats.verification;
+      if (check && stats.measured) {
+        highlights.push(`<span>Вошли в топ-10 <strong>${number(check.entered)}</strong></span>
+          <span>Вышли из топ-10 <b>${number(check.exited)}</b></span>`);
+      }
       return `<section class="engine-kpi-card surface engine-${engine}" aria-labelledby="november-${engine}">
         <div class="compact-kpi-heading"><h3 id="november-${engine}" class="searcher-name">${engine==='yandex'?'Яндекс':'Google'}</h3>
         ${bestOfChecks ? '<p title="Лучшая позиция из доступных замеров XMLStock и ручных проверок">Лучшие из замеров</p>' : `<p>${measuredLabel}</p>`}</div>
         <div class="engine-kpi-metrics">${[10,3].map(top=>metricHTML(stats,top)).join('')}</div>
         ${highlights.length?`<p class="ranking-highlight">${highlights.join('')}</p>`:''}</section>`;
     });
-    return `<div id="ranking-kpis" class="engine-kpi-grid november-kpis">${cards.join('')}</div>`;
+    if (!report.positionChecks) return `<div id="ranking-kpis" class="engine-kpi-grid november-kpis">${cards.join('')}</div>`;
+    return `<div id="ranking-kpis"><div class="engine-kpi-grid november-kpis">${cards.join('')}</div>${recheckSummaryHTML()}</div>`;
+  }
+
+  function recheckSummaryHTML() {
+    const results = ['google','yandex'].map(engine => {
+      const stats = view.stats[engine];
+      const check = stats.verification;
+      if (!check.count) return '';
+      const browser = check.browserCount
+        ? ` В браузере на компьютере — ${number(check.browserTop10)} из ${number(check.browserCount)}.`
+        : ' Проверка в браузере была недоступна.';
+      return `<div><h4>${engine === 'google' ? 'Google' : 'Яндекс'}</h4>
+        <p>В топ-10 по данным XMLStock — <strong>${number(check.xmlTop10)} из ${number(check.count)}</strong>.${browser}</p>
+        <p>В десятке хотя бы в одном мобильном замере за день — <strong>${queryCount(stats.top10.current + check.xmlTop10)}</strong>.</p></div>`;
+    }).join('');
+    if (!results) return '';
+    return `<section class="surface verification-summary">
+      <h3>Повторная проверка ${shortDate(report.positionChecks.date)}</h3>
+      <p>Перепроверили запросы, которые в ноябре входили в топ-10 по данным Топвизора или отчёта, а в декабрьском замере оказались ниже. В карточках выше учтён только Топвизор.</p>
+      <div class="verification-engines">${results}</div>
+    </section>`;
+  }
+
+  function searchVisitsHTML(visits) {
+    const {current, yearAgo, monthAgo} = visits;
+    const dates = period => {
+      const end = new Date(period.end + 'T12:00:00Z').toLocaleDateString('ru-RU',
+        {day:'numeric', month:'long', year:'numeric', timeZone:'UTC'}).replace(/ г\.$/,'');
+      return `${Number(period.start.slice(-2))}–${end}`;
+    };
+    const baseline = (label, period) => {
+      const change = trafficPercent(period.total, current.total);
+      const tone = change > 0 ? 'positive' : change < 0 ? 'negative' : 'neutral';
+      return `<div><dt>${label}</dt><dd><strong class="${tone}">${change === null ? '—' : signedNumber(change) + '%'}</strong>
+        <span>${dates(period)} · ${number(period.total)} визитов</span></dd></div>`;
+    };
+    return `<section class="surface visit-summary" aria-labelledby="search-visits-heading">
+      <div class="compact-traffic-heading"><h3 id="search-visits-heading">Визиты из поиска</h3>
+        <span>${esc(visits.sourceLabel)}</span></div>
+      <dl><div><dt>${dates(current)}</dt><dd><strong>${number(current.total)}</strong><span>визитов</span></dd></div>
+        ${baseline('К прошлому году', yearAgo)}${baseline('К прошлому месяцу', monthAgo)}</dl>
+    </section>`;
   }
   function chartsHTML(){
     const archive=report.kind==='archive';
@@ -267,6 +315,7 @@
     return pieces.length?`<p>${pieces.join(' ')}</p>`:'';
   }
   function trafficHTML(){
+    if (report.searchVisits) return searchVisitsHTML(report.searchVisits);
     const traffic=report.traffic;
     if(!traffic?.weeks?.length)return '';
     if (traffic.forecast) return novemberTrafficHTML(traffic);
@@ -318,6 +367,7 @@
     return `<section class="queries-card surface${compact?' november-queries':''}"><div class="section-heading"><h2>Позиции запросов</h2><p id="query-total">Запросов: ${rows.length}</p></div><div class="table-filters ${filtersClass}"><div class="filter-field search"><label for="query-search">Найти запрос</label><input id="query-search" type="search" placeholder="Например, лазерная эпиляция" value="${esc(state.filters.search)}"></div>${monitoring}${dirs}${trends}</div><div class="rank-tools"><div class="mobile-engine" role="group" aria-label="Поисковик в таблице">${engines.map(e=>`<button type="button" data-engine="${e}" aria-pressed="${state.engine===e}">${e==='yandex'?'Яндекс':'Google'}</button>`).join('')}</div>${legend}<button type="button" class="filter-reset" id="reset-filters" hidden>Сбросить фильтры</button></div><div class="table-scroll positions-scroll" id="positions-wrap" data-engine="${state.engine}" role="region" tabindex="0" aria-label="Позиции запросов"><table class="positions-table ${archive?'archive-positions':'client-timeline-positions'}"><caption class="sr-only">Позиции запросов за ${M.monthLabel(state.month).toLowerCase()}</caption><colgroup><col class="query-col">${engines.map(e=>headers[e].map(()=>`<col class="rank-col engine-${e}">`).join('')).join('')}</colgroup><thead><tr><th rowspan="2" scope="col" class="query-heading">Запрос</th>${engines.map(e=>`<th id="engine-${e}" colspan="${headers[e].length}" scope="colgroup" class="engine-${e} engine-title engine-start">${e==='yandex'?'Яндекс':'Google'}</th>`).join('')}</tr><tr>${columns}</tr></thead><tbody id="query-rows"></tbody></table></div><p id="query-empty" class="query-empty" hidden>Запросы не найдены. Измените поиск или сбросьте фильтры.</p><div class="table-footer"><span id="query-count" role="status" aria-live="polite"></span><button class="button-secondary" type="button" id="show-more">Показать ещё 25</button></div></section>`;
   }
   function rankHTML(value,cell,url,manualDate){
+    if (report.positionChecks && value===null) return '<span class="rank-value rank-missing" title="Сайт не найден в проверенной выдаче">Вне</span>';
     if (view?.compact && value===undefined) return '<span class="rank-value rank-missing" aria-label="Нет замера">—</span>';
     const displayValue=cell?value:(Number.isInteger(value)?value:101),band=M.rankBand(displayValue);
     const content=cell?cellHTML(cell):number(displayValue);
@@ -326,6 +376,22 @@
     const note = manualDate ? `Ручная проверка Google от ${date(manualDate)}. ` : '';
     if(href&&/^https?:\/\//i.test(href)){const hostname=new URL(href).hostname;if(hostname==='kozhaclinic.ru'||hostname.endsWith('.kozhaclinic.ru'))return `<a class="rank-result-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${note}Найденная страница: ${esc(href)}">${html}${icon('external')}<span class="sr-only">${note}Открыть найденную страницу</span></a>`;}
     return manualDate ? `<span title="${note.trim()}">${html}</span>` : html;
+  }
+  function rowChecksHTML(row) {
+    const checks = engines.map(engine => row[engine].recheck).filter(Boolean);
+    if (!checks.length) return '';
+    const valueHTML = (label, observation, limit) => {
+      const rank = observation.rank;
+      const link = rank === null ? `Вне топ-${limit}` :
+        `<a href="${esc(M.safeHref(observation.url))}" target="_blank" rel="noopener noreferrer">${rank}${icon('external')}</a>`;
+      return `<span>${label} ${link}</span>`;
+    };
+    const scope = checks.length === 1 ? ' engine-' + checks[0].engine : '';
+    return `<details class="rank-checks${scope}"><summary>Перепроверка</summary>${checks.map(check => `<div class="engine-${check.engine}">
+      <b>${check.engine === 'google' ? 'Google' : 'Яндекс'}</b>
+      ${valueHTML('XMLStock', check.xmlstock, 50)}
+      ${check.browser ? valueHTML('Браузер', check.browser, 10) : ''}
+      </div>`).join('')}</details>`;
   }
   function deltaHTML(c){
     if(['up','down'].includes(c.kind))return `<span class="delta ${c.kind==='up'?'positive':'negative'}"><span aria-hidden="true">${icon(c.kind)}${number(c.amount)}</span><span class="sr-only">${c.kind==='up'?'Рост':'Снижение'} на ${c.amount}</span></span>`;
@@ -344,7 +410,7 @@
     const archive=report.kind==='archive',filtered=archive?M.filterRows(rows,state.filters):rows,visible=filtered.slice(0,state.limit);
     $('query-rows').innerHTML=visible.map(r=>{
       const qid='query-'+r.id;
-      const query=`<th scope="row" id="${esc(qid)}" class="query-cell">${archive?cellHTML(r.queryCell):esc(r.query)}${r.googleQueryCell?`<span class="query-direction">Google: ${cellHTML(r.googleQueryCell)}</span>`:''}</th>`;
+      const query=`<th scope="row" id="${esc(qid)}" class="query-cell">${archive?cellHTML(r.queryCell):esc(r.query)}${r.googleQueryCell?`<span class="query-direction">Google: ${cellHTML(r.googleQueryCell)}</span>`:''}${report.positionChecks ? rowChecksHTML(r) : ''}</th>`;
       const cells=engines.map(e=>{
         const values=archive?[...r[e],r.changes[e].change]:r[e].history;
         const currentIndex=archive?values.length-2:2;
@@ -367,8 +433,14 @@
     }
     refreshRankingView();
     if (view?.compact) {
+      const novemberGoogle = report.positionChecks ? report.rankingHistory.previous.rows.map(row => row.google) : [];
+      const priorTop = top => number(novemberGoogle.filter(rank => Number.isInteger(rank) && rank <= top).length);
+      const context = report.positionChecks ? `<div class="ranking-context">
+        <h3>Позиции в поиске</h3><p>Топвизор · ${esc(report.rankings.after.region)} · смартфоны</p>
+        <p>Оба замера сделаны в Топвизоре по одним и тем же запросам. В отчёте за ноябрь для Google брали лучшие позиции из нескольких проверок. По всей выборке из ${number(novemberGoogle.length)} запросов тогда в топ-10 было ${priorTop(10)}, в топ-3 — ${priorTop(3)}.</p>
+      </div>` : '';
       return `<div class="november-results"><div class="results-heading november-heading"><h2>Результаты за ${M.monthLabel(state.month).toLowerCase()}</h2>
-        ${report.intro?.length?proseHTML(report.intro):''}</div>${trafficHTML()}${rankingPanelsHTML()}${tableHTML()}</div>`;
+        ${report.intro?.length?proseHTML(report.intro):''}</div>${trafficHTML()}${context}${rankingPanelsHTML()}${tableHTML()}</div>`;
     }
     const heading=`<div class="results-heading client-results-heading"><h2>Результаты за ${M.monthLabel(state.month).toLowerCase()}</h2>${report.intro?.length?proseHTML(report.intro):trafficSummaryHTML()}</div>`;
     if(!view)return heading+trafficHTML()+pendingHTML('results');

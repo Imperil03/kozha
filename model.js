@@ -155,7 +155,9 @@
     const scope=s=>s?{...s,rows:filterRankingPopulation(s.rows,filters)}:null;
     return rankingsView({...rankings,before:scope(rankings.before),after:scope(rankings.after)});
   }
-  function novemberRankingsView(report, rankings, filters) {
+  function compactRankingsView(report, rankings, filters) {
+    const targeted = report.positionChecks;
+    const rechecks = new Map((targeted?.rows ?? []).map(check => [check.engine + ':' + check.id, check]));
     const googleRows = new Map((report.googleRecheck?.rows ?? []).map(row => [row.id, row]));
     const manualChecks = new Map((report.googleManualChecks ?? []).map(row => [row.id, row]));
     const verifiedRows = rankings.after.rows.map(row => {
@@ -168,7 +170,8 @@
     });
     const current = {...rankings.after, rows:filterRankingPopulation(verifiedRows, filters)};
     const initial = report.rankingHistory?.initial;
-    const previous = report.rankingHistory?.previous;
+    // A targeted recheck cannot replace either full Topvisor observation.
+    const previous = targeted ? rankings.before : report.rankingHistory?.previous;
     const history = [initial, previous].filter(Boolean);
     const known = history.flatMap(snapshot => snapshot.rows.filter(row => ENGINES.some(engine => measured(row[engine]))));
     const knownQueries = new Set(known.map(row => normalizeQuery(row.query)));
@@ -181,16 +184,16 @@
           const position = index.get(query)?.[engine];
           if (measured(position)) return position;
           const hasSnapshot = column === 0 ? initial : previous;
-          return hasSnapshot && !knownQueries.has(query) ? 101 : undefined;
+          return !targeted && hasSnapshot && !knownQueries.has(query) ? 101 : undefined;
         });
         const priorPosition = earlier[1] === 101 ? null : earlier[1];
         const manual = engine==='google' ? manualChecks.get(row.id)?.date : undefined;
-        return [engine, {history:[...earlier, row[engine]], change:change(priorPosition, row[engine]), ...(manual?{manual}:{})}];
+        const recheck = rechecks.get(engine + ':' + row.id);
+        return [engine, {history:[...earlier, row[engine]], change:change(priorPosition, row[engine]),
+          ...(manual?{manual}:{}), ...(recheck?{recheck}:{})}];
       }));
       return {...row, ...positions, isNew:!knownQueries.has(query)};
     });
-    // Use the same counts as the published October report. New November
-    // keywords count outside the top 10 on earlier dates and join the current total.
     const previousRows = filterRankingPopulation(previous?.rows ?? [], filters);
     const stats = Object.fromEntries(ENGINES.map(engine => {
       const oldMeasured = previousRows.filter(row => measured(row[engine]));
@@ -198,6 +201,25 @@
       const hasBaseline = oldMeasured.length > 0 || Boolean(previous &&
         measuredNow.some(row => !knownQueries.has(normalizeQuery(row.query))));
       const metrics = {measured:measuredNow.length, beforeDate:previous?.date ?? null, afterDate:current.date};
+      if (targeted) {
+        const checked = measuredNow.map(row => row[engine].recheck).filter(Boolean);
+        const browser = checked.filter(row => row.browser);
+        const inTen = observation => Number.isInteger(observation?.rank) && observation.rank <= 10;
+        metrics.verification = {
+          count:checked.length,
+          xmlTop10:checked.filter(row => inTen(row.xmlstock)).length,
+          browserCount:browser.length,
+          browserTop10:browser.filter(row => inTen(row.browser)).length,
+          entered:measuredNow.filter(row => {
+            const [,before,after] = row[engine].history;
+            return (before === null || before > 10) && Number.isInteger(after) && after <= 10;
+          }).length,
+          exited:measuredNow.filter(row => {
+            const [,before,after] = row[engine].history;
+            return Number.isInteger(before) && before <= 10 && (after === null || after > 10);
+          }).length
+        };
+      }
       if (engine==='google' && report.googleRecheck) {
         const newQueries = measuredNow.filter(row => row.isNew);
         const improved = measuredNow.filter(row => !row.isNew && row.google.change.kind==='up').length;
@@ -216,8 +238,8 @@
     return {rows, compact:true, stats, timeline:{dates:[initial?.date ?? null, previous?.date ?? null, current.date]}};
   }
   function clientTimelineView(report,rankings,filters={}) {
-    if (report.month === '2026-11' && rankings?.after) {
-      return novemberRankingsView(report, rankings, filters);
+    if ((report.month === '2026-11' || report.positionChecks) && rankings?.after) {
+      return compactRankingsView(report, rankings, filters);
     }
     const view=scopedRankingsView(rankings,filters);
     if(!view)return null;
@@ -388,6 +410,60 @@
       }
     }
   }
+  function validatePositionChecks(report) {
+    const {before, after} = report.rankings || {};
+    const reference = report.rankingHistory?.previous;
+    const checks = report.positionChecks;
+    if (report.googleRecheck || report.googleManualChecks || report.rankingSeries?.length ||
+        !before || !after || !reference || checks.date !== after.date || checks.region !== after.region ||
+        before.date !== reference.date || !comparableSnapshots(before, after) ||
+        before.sourceLabel !== 'Topvisor' || after.device !== 'Смартфон' || !Array.isArray(checks.rows)) {
+      throw Error('Проверки не соответствуют замерам Топвизора.');
+    }
+    const old = new Map(before.rows.map(row => [row.id, row]));
+    const published = new Map(reference.rows.map(row => [row.id, row]));
+    const required = new Map();
+    if (!after.rows.length || old.size !== after.rows.length || published.size !== after.rows.length)
+      throw Error('Изменился состав запросов.');
+    for (const row of after.rows) {
+      const a = old.get(row.id), b = published.get(row.id);
+      if (a?.query !== row.query || b?.query !== row.query || a.direction !== row.direction)
+        throw Error('Нельзя сопоставить запрос с предыдущим месяцем.');
+      for (const engine of ENGINES) {
+        if (![row[engine], a[engine], b[engine]].every(measured)) throw Error('Пропуск в текущей паре замеров.');
+        const inTen = rank => Number.isInteger(rank) && rank <= 10;
+        if (!inTen(row[engine]) && (inTen(a[engine]) || inTen(b[engine])))
+          required.set(engine + ':' + row.id, row.query);
+      }
+    }
+    for (const check of checks.rows) {
+      const key = check.engine + ':' + check.id;
+      if (required.get(key) !== check.query || !required.delete(key)) throw Error('Лишняя или повторная проверка.');
+      for (const [source, limit] of [['xmlstock', 50], ['browser', 10]]) {
+        const observation = check[source];
+        if (source === 'browser' && observation === undefined) continue;
+        if (!observation || !measured(observation.rank) || observation.rank > limit ||
+            (observation.rank === null ? observation.url !== undefined : !ownRankingUrl(observation.url))) {
+          throw Error('Некорректное место или адрес при перепроверке.');
+        }
+      }
+    }
+    if (required.size) throw Error('Не все выпавшие запросы проверены.');
+  }
+  function validateSearchVisits(report) {
+    const {current, yearAgo, monthAgo, sourceLabel, metric, attribution} = report.searchVisits;
+    if (sourceLabel !== 'Яндекс Метрика' || metric !== 'Визиты из поиска' ||
+        typeof attribution !== 'string' || !attribution.trim() ||
+        report.traffic || current?.start !== report.month + '-01') throw Error('Неверный срез поисковых визитов.');
+    const [year, month] = report.month.split('-').map(Number);
+    const starts = [current.start, new Date(Date.UTC(year-1,month-1,1)).toISOString().slice(0,10),
+      new Date(Date.UTC(year,month-2,1)).toISOString().slice(0,10)];
+    for (const [i, period] of [current, yearAgo, monthAgo].entries()) {
+      if (!period || !Number.isInteger(period.total) || period.total < 0 || period.start !== starts[i] ||
+          !validDate(period.end) || period.end.slice(0,7) !== period.start.slice(0,7) ||
+          period.end.slice(-2) !== current.end.slice(-2)) throw Error('Несопоставимые периоды визитов из поиска.');
+    }
+  }
   function validateTraffic(traffic){
     if(!traffic||['sourceLabel','metric','attribution'].some(k=>typeof traffic[k]!=='string'||!traffic[k].trim())||
       !validDate(traffic.observedFrom)||!validDate(traffic.observedTo)||!Array.isArray(traffic.weeks)||!traffic.weeks.length||!Array.isArray(traffic.comparisons)||!traffic.comparisons.length)throw Error('Некорректные данные трафика.');
@@ -497,6 +573,8 @@
         }
         if(report.googleRecheck!==undefined)validateGoogleRecheck(report);
         if(report.googleManualChecks!==undefined)validateGoogleManualChecks(report);
+        if(report.positionChecks!==undefined)validatePositionChecks(report);
+        if(report.searchVisits!==undefined)validateSearchVisits(report);
         if(report.rankingSeries!==undefined){
           if(!Array.isArray(report.rankingSeries))throw Error('Некорректные серии позиций.');
           const seriesIds=new Set();
