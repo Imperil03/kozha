@@ -123,7 +123,10 @@
     const order = report.positionChecks ? ['google','yandex'] : engines;
     const cards = order.map(engine => {
       const stats = view.stats[engine];
-      const bestOfChecks = engine==='google' && report.googleRecheck?.bestOfChecks===true;
+      const bestOfChecks = Boolean(report.positionChecks) || (engine==='google' && report.googleRecheck?.bestOfChecks===true);
+      const sourceNote = report.positionChecks
+        ? 'Для каждого запроса выбрана лучшая позиция из доступных проверок за день'
+        : 'Лучшая позиция из доступных замеров XMLStock и ручных проверок';
       const measuredLabel = stats.measured===rows.length ? queryCount(rows.length) : `${number(stats.measured)} из ${number(rows.length)} с замером`;
       const newQueries = stats.newQueries;
       const highlights = [newQueries?.top10 ? `<span>Новые в топ-10 <strong>${number(newQueries.top10)} из ${number(newQueries.total)}</strong></span>` : '',
@@ -135,12 +138,25 @@
       }
       return `<section class="engine-kpi-card surface engine-${engine}" aria-labelledby="november-${engine}">
         <div class="compact-kpi-heading"><h3 id="november-${engine}" class="searcher-name">${engine==='yandex'?'Яндекс':'Google'}</h3>
-        ${bestOfChecks ? '<p title="Лучшая позиция из доступных замеров XMLStock и ручных проверок">Лучшие из замеров</p>' : `<p>${measuredLabel}</p>`}</div>
+        ${bestOfChecks ? `<p title="${sourceNote}">Лучшие из замеров</p>` : `<p>${measuredLabel}</p>`}</div>
         <div class="engine-kpi-metrics">${[10,3].map(top=>metricHTML(stats,top)).join('')}</div>
         ${highlights.length?`<p class="ranking-highlight">${highlights.join('')}</p>`:''}</section>`;
     });
     if (!report.positionChecks) return `<div id="ranking-kpis" class="engine-kpi-grid november-kpis">${cards.join('')}</div>`;
-    return `<div id="ranking-kpis"><div class="engine-kpi-grid november-kpis">${cards.join('')}</div>${recheckSummaryHTML()}</div>`;
+    return `<div id="ranking-kpis">${rankingContextHTML()}<div class="engine-kpi-grid november-kpis">${cards.join('')}</div>${recheckSummaryHTML()}</div>`;
+  }
+
+  function rankingContextHTML() {
+    const total = report.rankings.after.rows.length;
+    const scope = rows.length === total ? queryCount(total) : `Выбрано ${number(rows.length)} из ${number(total)}`;
+    const day = new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'})
+      .format(new Date(report.positionChecks.date+'T12:00:00Z'));
+    const previous = report.rankingHistory.previous.date.slice(0,7);
+    const note = M.getReport(data,previous)?.googleRecheck ? ' В прошлом месяце перепроверяли только Google.' : '';
+    return `<div class="ranking-context">
+      <h3>Позиции в поиске</h3><p>${esc(report.rankings.after.region)} · ${scope}</p>
+      <p>По каждому запросу сравнили лучшее место за ${day} с результатом из отчёта за ${M.monthLabel(previous,false).toLowerCase()}. Топвизор и XMLStock показывают позиции на смартфонах. В Яндексе мы также учли ручную проверку на компьютере.${note}</p>
+    </div>`;
   }
 
   function recheckSummaryHTML() {
@@ -148,17 +164,16 @@
       const stats = view.stats[engine];
       const check = stats.verification;
       if (!check.count) return '';
-      const browser = check.browserCount
-        ? ` В браузере на компьютере — ${number(check.browserTop10)} из ${number(check.browserCount)}.`
-        : ' Проверка в браузере была недоступна.';
+      const browser = check.browserBest
+        ? `<p>По <strong>${number(check.browserBest)} ${plural.select(check.browserBest)==='one'?'запросу':'запросам'} из ${number(check.browserCount)}</strong> ручная проверка показала более высокую позицию, чем оба сервиса.</p>`
+        : '';
       return `<div><h4>${engine === 'google' ? 'Google' : 'Яндекс'}</h4>
-        <p>В топ-10 по данным XMLStock — <strong>${number(check.xmlTop10)} из ${number(check.count)}</strong>.${browser}</p>
-        <p>В десятке хотя бы в одном мобильном замере за день — <strong>${queryCount(stats.top10.current + check.xmlTop10)}</strong>.</p></div>`;
+        <p>В топ-10 при перепроверке — <strong>${number(check.bestTop10)} из ${number(check.count)}</strong>.</p>${browser}</div>`;
     }).join('');
     if (!results) return '';
     return `<section class="surface verification-summary">
       <h3>Повторная проверка ${shortDate(report.positionChecks.date)}</h3>
-      <p>Перепроверили запросы, которые в ноябре входили в топ-10 по данным Топвизора или отчёта, а в декабрьском замере оказались ниже. В карточках выше учтён только Топвизор.</p>
+      <p>В XMLStock перепроверили запросы, по которым в прошлом месяце сайт попадал в десятку, а при новом замере Топвизор не нашёл его в топ-10. В Яндексе эти же запросы проверили и вручную.</p>
       <div class="verification-engines">${results}</div>
     </section>`;
   }
@@ -366,31 +381,41 @@
     const filtersClass=archive?'':compact?`november-table-filters${monitoring?' has-cohorts':''}`:'client-table-filters';
     return `<section class="queries-card surface${compact?' november-queries':''}"><div class="section-heading"><h2>Позиции запросов</h2><p id="query-total">Запросов: ${rows.length}</p></div><div class="table-filters ${filtersClass}"><div class="filter-field search"><label for="query-search">Найти запрос</label><input id="query-search" type="search" placeholder="Например, лазерная эпиляция" value="${esc(state.filters.search)}"></div>${monitoring}${dirs}${trends}</div><div class="rank-tools"><div class="mobile-engine" role="group" aria-label="Поисковик в таблице">${engines.map(e=>`<button type="button" data-engine="${e}" aria-pressed="${state.engine===e}">${e==='yandex'?'Яндекс':'Google'}</button>`).join('')}</div>${legend}<button type="button" class="filter-reset" id="reset-filters" hidden>Сбросить фильтры</button></div><div class="table-scroll positions-scroll" id="positions-wrap" data-engine="${state.engine}" role="region" tabindex="0" aria-label="Позиции запросов"><table class="positions-table ${archive?'archive-positions':'client-timeline-positions'}"><caption class="sr-only">Позиции запросов за ${M.monthLabel(state.month).toLowerCase()}</caption><colgroup><col class="query-col">${engines.map(e=>headers[e].map(()=>`<col class="rank-col engine-${e}">`).join('')).join('')}</colgroup><thead><tr><th rowspan="2" scope="col" class="query-heading">Запрос</th>${engines.map(e=>`<th id="engine-${e}" colspan="${headers[e].length}" scope="colgroup" class="engine-${e} engine-title engine-start">${e==='yandex'?'Яндекс':'Google'}</th>`).join('')}</tr><tr>${columns}</tr></thead><tbody id="query-rows"></tbody></table></div><p id="query-empty" class="query-empty" hidden>Запросы не найдены. Измените поиск или сбросьте фильтры.</p><div class="table-footer"><span id="query-count" role="status" aria-live="polite"></span><button class="button-secondary" type="button" id="show-more">Показать ещё 25</button></div></section>`;
   }
-  function rankHTML(value,cell,url,manualDate){
+  function rankHTML(value,cell,url,measurement){
     if (report.positionChecks && value===null) return '<span class="rank-value rank-missing" title="Сайт не найден в проверенной выдаче">Вне</span>';
     if (view?.compact && value===undefined) return '<span class="rank-value rank-missing" aria-label="Нет замера">—</span>';
     const displayValue=cell?value:(Number.isInteger(value)?value:101),band=M.rankBand(displayValue);
     const content=cell?cellHTML(cell):number(displayValue);
     const html=`<span class="rank-value rank-${band}">${content}</span>`;
     const href=Number.isInteger(value)&&M.safeHref(url);
-    const note = manualDate ? `Ручная проверка Google от ${date(manualDate)}. ` : '';
+    const note = measurement?.manual ? `Ручная проверка Google от ${date(measurement.manual)}. `
+      : report.positionChecks && measurement ? `${checkSource(measurement.recheck?.source)} · ${date(report.positionChecks.date)}. ` : '';
     if(href&&/^https?:\/\//i.test(href)){const hostname=new URL(href).hostname;if(hostname==='kozhaclinic.ru'||hostname.endsWith('.kozhaclinic.ru'))return `<a class="rank-result-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${note}Найденная страница: ${esc(href)}">${html}${icon('external')}<span class="sr-only">${note}Открыть найденную страницу</span></a>`;}
-    return manualDate ? `<span title="${note.trim()}">${html}</span>` : html;
+    return note ? `<span title="${note.trim()}">${html}</span>` : html;
+  }
+  function checkSource(source) {
+    if (source === 'browser') return 'Ручная проверка на компьютере';
+    return source === 'xmlstock' ? 'XMLStock' : 'Топвизор';
   }
   function rowChecksHTML(row) {
     const checks = engines.map(engine => row[engine].recheck).filter(Boolean);
     if (!checks.length) return '';
-    const valueHTML = (label, observation, limit) => {
-      const rank = observation.rank;
-      const link = rank === null ? `Вне топ-${limit}` :
-        `<a href="${esc(M.safeHref(observation.url))}" target="_blank" rel="noopener noreferrer">${rank}${icon('external')}</a>`;
-      return `<span>${label} ${link}</span>`;
+    const valueHTML = (check, source, limit) => {
+      const {rank, url} = check[source];
+      const absent = limit ? `Вне топ-${limit}` : 'Не найден';
+      const value = rank === null ? absent : url
+        ? `<a href="${esc(M.safeHref(url))}" target="_blank" rel="noopener noreferrer">${rank}${icon('external')}</a>`
+        : number(rank);
+      const label = source === 'browser' ? 'Вручную' : checkSource(source);
+      const chosen = check.source === source && rank !== null;
+      return `<span>${chosen ? `<b>${label}</b>` : label} ${value}</span>`;
     };
     const scope = checks.length === 1 ? ' engine-' + checks[0].engine : '';
     return `<details class="rank-checks${scope}"><summary>Перепроверка</summary>${checks.map(check => `<div class="engine-${check.engine}">
       <b>${check.engine === 'google' ? 'Google' : 'Яндекс'}</b>
-      ${valueHTML('XMLStock', check.xmlstock, 50)}
-      ${check.browser ? valueHTML('Браузер', check.browser, 10) : ''}
+      ${valueHTML(check, 'topvisor')}
+      ${valueHTML(check, 'xmlstock', 50)}
+      ${check.browser ? valueHTML(check, 'browser', 10) : ''}
       </div>`).join('')}</details>`;
   }
   function deltaHTML(c){
@@ -414,7 +439,7 @@
       const cells=engines.map(e=>{
         const values=archive?[...r[e],r.changes[e].change]:r[e].history;
         const currentIndex=archive?values.length-2:2;
-        return values.map((v,i)=>`<td headers="${esc(qid)} engine-${e} rank-${e}-${i}" class="engine-${e} ${i===0?'engine-start':''} ${i===currentIndex-1?'period-before':''} ${i===currentIndex?'current':''}">${archive&&i===values.length-1?deltaHTML(v):archive?rankHTML(v.text,v):rankHTML(v,null,i===currentIndex?r.urls?.[e]:null,i===currentIndex?r[e].manual:undefined)}${view?.compact&&i===currentIndex?currentRankDelta(r[e].change):''}</td>`).join('');
+        return values.map((v,i)=>`<td headers="${esc(qid)} engine-${e} rank-${e}-${i}" class="engine-${e} ${i===0?'engine-start':''} ${i===currentIndex-1?'period-before':''} ${i===currentIndex?'current':''}">${archive&&i===values.length-1?deltaHTML(v):archive?rankHTML(v.text,v):rankHTML(v,null,i===currentIndex?r.urls?.[e]:null,i===currentIndex?r[e]:undefined)}${view?.compact&&i===currentIndex?currentRankDelta(r[e].change):''}</td>`).join('');
       }).join('');
       return `<tr>${query}${cells}</tr>`;
     }).join('');
@@ -433,14 +458,8 @@
     }
     refreshRankingView();
     if (view?.compact) {
-      const novemberGoogle = report.positionChecks ? report.rankingHistory.previous.rows.map(row => row.google) : [];
-      const priorTop = top => number(novemberGoogle.filter(rank => Number.isInteger(rank) && rank <= top).length);
-      const context = report.positionChecks ? `<div class="ranking-context">
-        <h3>Позиции в поиске</h3><p>Топвизор · ${esc(report.rankings.after.region)} · смартфоны</p>
-        <p>Оба замера сделаны в Топвизоре по одним и тем же запросам. В отчёте за ноябрь для Google брали лучшие позиции из нескольких проверок. По всей выборке из ${number(novemberGoogle.length)} запросов тогда в топ-10 было ${priorTop(10)}, в топ-3 — ${priorTop(3)}.</p>
-      </div>` : '';
       return `<div class="november-results"><div class="results-heading november-heading"><h2>Результаты за ${M.monthLabel(state.month).toLowerCase()}</h2>
-        ${report.intro?.length?proseHTML(report.intro):''}</div>${trafficHTML()}${context}${rankingPanelsHTML()}${tableHTML()}</div>`;
+        ${report.intro?.length?proseHTML(report.intro):''}</div>${trafficHTML()}${rankingPanelsHTML()}${tableHTML()}</div>`;
     }
     const heading=`<div class="results-heading client-results-heading"><h2>Результаты за ${M.monthLabel(state.month).toLowerCase()}</h2>${report.intro?.length?proseHTML(report.intro):trafficSummaryHTML()}</div>`;
     if(!view)return heading+trafficHTML()+pendingHTML('results');

@@ -155,6 +155,20 @@
     const scope=s=>s?{...s,rows:filterRankingPopulation(s.rows,filters)}:null;
     return rankingsView({...rankings,before:scope(rankings.before),after:scope(rankings.after)});
   }
+  function bestObservation(row, engine, check) {
+    const topvisor = {rank:row[engine], url:row.urls?.[engine]};
+    let best = topvisor;
+    let source = 'topvisor';
+    // On equal ranks keep the first source and its own URL.
+    for (const name of ['xmlstock', 'browser']) {
+      const candidate = check[name];
+      if (Number.isInteger(candidate?.rank) && candidate.rank < (best.rank ?? Infinity)) {
+        best = candidate;
+        source = name;
+      }
+    }
+    return {...check, topvisor, source, rank:best.rank, url:best.url};
+  }
   function compactRankingsView(report, rankings, filters) {
     const targeted = report.positionChecks;
     const rechecks = new Map((targeted?.rows ?? []).map(check => [check.engine + ':' + check.id, check]));
@@ -170,8 +184,7 @@
     });
     const current = {...rankings.after, rows:filterRankingPopulation(verifiedRows, filters)};
     const initial = report.rankingHistory?.initial;
-    // A targeted recheck cannot replace either full Topvisor observation.
-    const previous = targeted ? rankings.before : report.rankingHistory?.previous;
+    const previous = report.rankingHistory?.previous;
     const history = [initial, previous].filter(Boolean);
     const known = history.flatMap(snapshot => snapshot.rows.filter(row => ENGINES.some(engine => measured(row[engine]))));
     const knownQueries = new Set(known.map(row => normalizeQuery(row.query)));
@@ -179,6 +192,7 @@
       .map(row => [normalizeQuery(row.query), row])));
     const rows = current.rows.map(row => {
       const query = normalizeQuery(row.query);
+      const urls = {...row.urls};
       const positions = Object.fromEntries(ENGINES.map(engine => {
         const earlier = historyIndex.map((index, column) => {
           const position = index.get(query)?.[engine];
@@ -188,11 +202,14 @@
         });
         const priorPosition = earlier[1] === 101 ? null : earlier[1];
         const manual = engine==='google' ? manualChecks.get(row.id)?.date : undefined;
-        const recheck = rechecks.get(engine + ':' + row.id);
-        return [engine, {history:[...earlier, row[engine]], change:change(priorPosition, row[engine]),
+        const check = rechecks.get(engine + ':' + row.id);
+        const recheck = check ? bestObservation(row, engine, check) : null;
+        const rank = recheck ? recheck.rank : row[engine];
+        if (recheck?.url) urls[engine] = recheck.url;
+        return [engine, {history:[...earlier, rank], change:change(priorPosition, rank),
           ...(manual?{manual}:{}), ...(recheck?{recheck}:{})}];
       }));
-      return {...row, ...positions, isNew:!knownQueries.has(query)};
+      return {...row, urls, ...positions, isNew:!knownQueries.has(query)};
     });
     const previousRows = filterRankingPopulation(previous?.rows ?? [], filters);
     const stats = Object.fromEntries(ENGINES.map(engine => {
@@ -207,6 +224,8 @@
         const inTen = observation => Number.isInteger(observation?.rank) && observation.rank <= 10;
         metrics.verification = {
           count:checked.length,
+          bestTop10:checked.filter(inTen).length,
+          browserBest:checked.filter(row => row.source === 'browser').length,
           xmlTop10:checked.filter(row => inTen(row.xmlstock)).length,
           browserCount:browser.length,
           browserTop10:browser.filter(row => inTen(row.browser)).length,
